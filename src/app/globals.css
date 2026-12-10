@@ -1,0 +1,100 @@
+@import "tailwindcss";
+
+@theme inline {
+  --color-canvas: #ffffff;
+  --color-alabaster: #faf7fc;
+  --color-hairline: #eae2f0;
+  --color-ink: #0a0a0a;
+  --color-body: #2d3748;
+  --color-obsidian: #07060b;
+  --color-obsidian-card: #110e19;
+  --color-violet-accent: #ae00ff;
+  --color-violet-deep: #7a00b8;
+  --color-violet-soft: #d966ff;
+
+  --font-display: var(--font-jakarta), var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, monospace;
+}
+
+@layer base {
+  html {
+    background-color: #ffffff;
+    color: #0a0a0a;
+    scroll-behavior: auto; /* Lenis manages smooth scrolling */
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    background-color: #ffffff;
+    color: #2d3748;
+    font-family: var(--font-sans);
+    overflow-x: clip;
+  }
+
+  ::selection {
+    background-color: #ae00ff;
+    color: #ffffff;
+  }
+}
+
+/* Architectural hairline grid (light & dark variants) */
+.bg-arch-grid {
+  background-image:
+    linear-gradient(to right, rgba(234, 226, 240, 0.7) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(234, 226, 240, 0.7) 1px, transparent 1px);
+  background-size: 64px 64px;
+}
+
+.bg-arch-grid-dark {
+  background-image:
+    linear-gradient(to right, rgba(174, 0, 255, 0.09) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(174, 0, 255, 0.09) 1px, transparent 1px);
+  background-size: 56px 56px;
+}
+
+.bg-dot-matrix {
+  background-image: radial-gradient(rgba(174, 0, 255, 0.24) 1px, transparent 1px);
+  background-size: 18px 18px;
+}
+
+.bg-dot-matrix-dark {
+  background-image: radial-gradient(rgba(174, 0, 255, 0.3) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
+/* Electric violet #AE00FF ambient shadows */
+.shadow-violet-halo {
+  box-shadow:
+    0 10px 30px -10px rgba(174, 0, 255, 0.42),
+    0 0 28px -4px rgba(174, 0, 255, 0.34);
+}
+
+/* Custom subtle scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: #ffffff;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #dfd3ea;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #ae00ff;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
