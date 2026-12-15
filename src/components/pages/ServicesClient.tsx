@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, m } from "framer-motion";
 import {
   ArrowUpRight,
   Check,
@@ -14,7 +14,10 @@ import {
   Smartphone,
 } from "lucide-react";
 import { portfolioData } from "@/data/portfolioData";
+import { locationLandingPages } from "@/data/locationLandingPages";
+import { serviceLandingPages } from "@/data/serviceLandingPages";
 import { getRelatedProjectsForService } from "@/lib/caseStudyHelpers";
+import { trackEvent } from "@/lib/analytics";
 import { TransitionLink } from "@/components/providers/TransitionProvider";
 import { useSafeReducedMotion } from "@/hooks/useSafeReducedMotion";
 import { MagneticButton } from "@/components/ui/MagneticButton";
@@ -84,10 +87,71 @@ export function ServicesClient() {
           </RevealFade>
         </div>
 
+        {/* Dedicated Specialist Service Guides */}
+        <section
+          aria-labelledby="specialist-services-heading"
+          className="mt-10 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3"
+        >
+          <h2 id="specialist-services-heading" className="sr-only">
+            Dedicated Specialist Service Guides
+          </h2>
+          {serviceLandingPages.map((landing) => (
+            <TransitionLink
+              key={landing.slug}
+              href={`/services/${landing.slug}`}
+              onClick={() =>
+                trackEvent("service_enquiry", {
+                  service_id: landing.slug,
+                  location: "services_hub_specialist_card",
+                })
+              }
+              className="group flex flex-col justify-between rounded-2xl border border-[#EAE2F0] bg-[#FAF7FC]/85 p-5 transition-all duration-200 hover:border-[#AE00FF]/50 hover:bg-white hover:shadow-[0_14px_32px_-16px_rgba(174,0,255,0.22)]"
+            >
+              <div>
+                <span className="font-mono text-[11px] uppercase tracking-wider text-[#7A00B8]">
+                  {landing.timeline}
+                </span>
+                <h3 className="mt-1.5 font-display text-lg font-extrabold tracking-tight text-[#0A0A0A] group-hover:text-[#7A00B8]">
+                  {landing.shortLabel}
+                </h3>
+                <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-[#2D3748]">
+                  {landing.metaDescription}
+                </p>
+              </div>
+              <span className="mt-4 inline-flex items-center gap-1 font-mono text-xs font-medium text-[#7A00B8]">
+                <span>Explore Full Guide</span>
+                <ArrowUpRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+              </span>
+            </TransitionLink>
+          ))}
+        </section>
+
+        <div className="mt-5 flex flex-wrap items-center gap-2.5 rounded-2xl border border-[#EAE2F0] bg-[#FAF7FC]/85 px-5 py-3.5">
+          <span className="font-mono text-[11px] uppercase tracking-[0.16em] text-[#2D3748]/80">
+            Local Delivery Guides:
+          </span>
+          {locationLandingPages.map((loc) => (
+            <TransitionLink
+              key={loc.slug}
+              href={`/locations/${loc.slug}`}
+              className="inline-flex min-h-[44px] items-center rounded-full border border-[#EAE2F0] bg-white px-3.5 py-1 text-xs font-medium text-[#11081A] transition-colors hover:border-[#AE00FF] hover:text-[#7A00B8]"
+            >
+              Web Developer in {loc.locationName}
+            </TransitionLink>
+          ))}
+          <TransitionLink
+            href="/locations"
+            className="inline-flex min-h-[44px] items-center gap-1 px-2 text-xs font-semibold text-[#7A00B8] hover:underline"
+          >
+            <span>All Service Areas</span>
+            <ArrowUpRight className="h-3.5 w-3.5" />
+          </TransitionLink>
+        </div>
+
         {/* ===================================================================
             WHITE INTERACTIVE EXPANDABLE SERVICE ROWS (01 - 04)
         =================================================================== */}
-        <section className="mt-14 divide-y divide-[#EAE2F0] border-y border-[#EAE2F0]">
+        <section className="mt-12 divide-y divide-[#EAE2F0] border-y border-[#EAE2F0]">
           {portfolioData.services.map((service, idx) => {
             const isOpen = expandedId === service.id;
             const Icon = iconMap[service.iconName];
@@ -117,7 +181,15 @@ export function ServicesClient() {
                   <button
                     type="button"
                     suppressHydrationWarning
-                    onClick={() => setExpandedId(isOpen ? null : service.id)}
+                    onClick={() => {
+                      if (!isOpen) {
+                        trackEvent("service_enquiry", {
+                          service_id: service.id,
+                          location: "services_accordion_expand",
+                        });
+                      }
+                      setExpandedId(isOpen ? null : service.id);
+                    }}
                     aria-expanded={isOpen}
                     className="flex w-full items-center justify-between gap-4 px-4 py-7 text-left sm:px-6 sm:py-9"
                   >
@@ -158,7 +230,7 @@ export function ServicesClient() {
 
                   <AnimatePresence initial={false}>
                     {isOpen && (
-                      <motion.div
+                      <m.div
                         initial={
                           prefersReducedMotion
                             ? { opacity: 0 }
@@ -223,16 +295,37 @@ export function ServicesClient() {
                               </div>
                             </div>
 
-                            <div className="flex items-center justify-between border-t border-[#EAE2F0] pt-3">
+                            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#EAE2F0] pt-3">
                               <span className="font-mono text-[11px] text-[#2D3748]/75">
                                 Est. Timeline: {service.timeline}
                               </span>
-                              <TransitionLink
-                                href="/contact"
-                                className="font-mono text-xs font-medium text-[#7A00B8] hover:text-[#AE00FF]"
-                              >
-                                Inquire →
-                              </TransitionLink>
+                              <div className="flex items-center gap-3">
+                                {(service.id === "service-01" ||
+                                  service.id === "service-02") && (
+                                  <TransitionLink
+                                    href={
+                                      service.id === "service-01"
+                                        ? "/services/full-stack-development"
+                                        : "/services/wordpress-development"
+                                    }
+                                    className="font-mono text-xs text-[#2D3748] underline-offset-4 hover:text-[#7A00B8] hover:underline"
+                                  >
+                                    Full Guide
+                                  </TransitionLink>
+                                )}
+                                <TransitionLink
+                                  href="/contact"
+                                  onClick={() =>
+                                    trackEvent("service_enquiry", {
+                                      service_id: service.id,
+                                      location: "services_inquire_cta",
+                                    })
+                                  }
+                                  className="font-mono text-xs font-medium text-[#7A00B8] hover:text-[#AE00FF]"
+                                >
+                                  Inquire →
+                                </TransitionLink>
+                              </div>
                             </div>
                           </div>
 
@@ -254,6 +347,13 @@ export function ServicesClient() {
                                   <TransitionLink
                                     key={project.id}
                                     href={`/work/${project.slug}`}
+                                    onClick={() =>
+                                      trackEvent("portfolio_click", {
+                                        project_slug: project.slug,
+                                        project_category: project.category,
+                                        location: "services_related_case_study",
+                                      })
+                                    }
                                     className="flex items-center justify-between gap-3 rounded-xl border border-[#EAE2F0] bg-white px-4 py-3 text-left transition-colors hover:border-[#AE00FF]/50"
                                   >
                                     <div className="min-w-0">
@@ -271,7 +371,7 @@ export function ServicesClient() {
                             </div>
                           )}
                         </div>
-                      </motion.div>
+                      </m.div>
                     )}
                   </AnimatePresence>
                 </div>
@@ -295,7 +395,16 @@ export function ServicesClient() {
             title="Four deliberate stages."
             description="A transparent, iterative process that removes guesswork and delivers predictable quality."
             rightSlot={
-              <MagneticButton href="/contact" size="md">
+              <MagneticButton
+                href="/contact"
+                size="md"
+                onClick={() =>
+                  trackEvent("consultation_click", {
+                    cta_label: "book_discovery_call",
+                    location: "services_workflow",
+                  })
+                }
+              >
                 <span>Book a Discovery Call</span>
                 <ArrowUpRight className="h-4 w-4" />
               </MagneticButton>
@@ -308,7 +417,7 @@ export function ServicesClient() {
               aria-hidden="true"
               className="pointer-events-none absolute left-8 right-8 top-11 hidden h-px bg-white/10 lg:block"
             >
-              <motion.div
+              <m.div
                 initial={prefersReducedMotion ? false : { scaleX: 0 }}
                 whileInView={{ scaleX: 1 }}
                 viewport={{ once: true, amount: "some" }}

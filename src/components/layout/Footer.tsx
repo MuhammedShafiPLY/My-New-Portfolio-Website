@@ -1,25 +1,37 @@
 "use client";
 
-import React, { useRef, useState } from "react";
-import { motion, useMotionTemplate, useMotionValue } from "framer-motion";
+import React, { useEffect, useRef, useState } from "react";
+import Image from "next/image";
 import { ArrowUpRight, Mail, MapPin, Phone } from "lucide-react";
 import { portfolioData } from "@/data/portfolioData";
+import {
+  isAnalyticsEnabledForEnvironment,
+  openAnalyticsPreferences,
+  trackEvent,
+} from "@/lib/analytics";
 import { TransitionLink } from "@/components/providers/TransitionProvider";
 import { MagneticButton } from "@/components/ui/MagneticButton";
 
 export function Footer() {
   const ctaRef = useRef<HTMLDivElement>(null);
+  const spotRef = useRef<HTMLDivElement>(null);
   const [hovered, setHovered] = useState(false);
-  const mouseX = useMotionValue(0);
-  const mouseY = useMotionValue(0);
+  const [showAnalyticsPrefs, setShowAnalyticsPrefs] = useState(false);
 
-  const spotlight = useMotionTemplate`radial-gradient(560px circle at ${mouseX}px ${mouseY}px, rgba(174, 0, 255, 0.22), transparent 68%)`;
+  useEffect(() => {
+    const id = window.setTimeout(() => {
+      setShowAnalyticsPrefs(isAnalyticsEnabledForEnvironment());
+    }, 0);
+    return () => window.clearTimeout(id);
+  }, []);
 
   const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (!ctaRef.current) return;
+    if (!ctaRef.current || !spotRef.current) return;
+    if (!window.matchMedia("(pointer: fine)").matches) return;
     const rect = ctaRef.current.getBoundingClientRect();
-    mouseX.set(e.clientX - rect.left);
-    mouseY.set(e.clientY - rect.top);
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+    spotRef.current.style.background = `radial-gradient(560px circle at ${x}px ${y}px, rgba(174, 0, 255, 0.22), transparent 68%)`;
   };
 
   return (
@@ -50,12 +62,12 @@ export function Footer() {
           />
 
           {/* Interactive cursor-tracking spotlight */}
-          <motion.div
+          <div
+            ref={spotRef}
             aria-hidden="true"
             className={`pointer-events-none absolute inset-0 transition-opacity duration-300 ${
               hovered ? "opacity-100" : "opacity-0"
             }`}
-            style={{ background: spotlight }}
           />
 
           <div className="relative z-10 flex flex-col justify-between gap-8 lg:flex-row lg:items-end lg:gap-10">
@@ -81,13 +93,28 @@ export function Footer() {
             </div>
 
             <div className="flex shrink-0 flex-col items-start gap-3 sm:flex-row sm:flex-wrap sm:items-center lg:flex-col lg:items-end">
-              <MagneticButton href="/contact" size="lg">
+              <MagneticButton
+                href="/contact"
+                size="lg"
+                onClick={() =>
+                  trackEvent("consultation_click", {
+                    cta_label: "footer_start_project",
+                    location: "footer_cta",
+                  })
+                }
+              >
                 <span>Start a Project</span>
                 <ArrowUpRight className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
               </MagneticButton>
               <a
                 href={`mailto:${portfolioData.personal.email}`}
-                className="inline-flex max-w-full items-center gap-2 rounded-full border border-white/15 bg-white/5 px-5 py-3 font-mono text-xs text-white transition-colors hover:border-[#AE00FF]/65 hover:bg-[#AE00FF]/15"
+                onClick={() =>
+                  trackEvent("email_click", {
+                    location: "footer_cta",
+                    method: "mailto",
+                  })
+                }
+                className="inline-flex min-h-[44px] max-w-full items-center gap-2 rounded-full border border-white/15 bg-white/5 px-5 py-3 font-mono text-xs text-white transition-colors hover:border-[#AE00FF]/65 hover:bg-[#AE00FF]/15"
               >
                 <Mail className="h-3.5 w-3.5 shrink-0 text-[#D966FF]" />
                 <span className="truncate">{portfolioData.personal.email}</span>
@@ -99,30 +126,39 @@ export function Footer() {
         {/* Bottom Navigation, Local NAP & Social Row */}
         <div className="mt-12 flex flex-col justify-between gap-8 border-t border-[#EAE2F0] pt-8 lg:flex-row lg:items-start">
           <div className="flex flex-col gap-2">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
+            <Image
               src={portfolioData.personal.logoUrl}
               alt={portfolioData.personal.name}
+              width={360}
+              height={120}
+              loading="lazy"
               className="h-6 w-auto self-start object-contain"
             />
             <span className="font-mono text-xs text-[#2D3748]/85">
               {portfolioData.personal.role} · Founder, Zaynlo Advertising Agency
             </span>
-            <address className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1.5 font-mono text-xs not-italic text-[#2D3748]/80">
-              <span className="inline-flex items-center gap-1.5">
+            <address className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-xs not-italic text-[#2D3748]/80">
+              <span className="inline-flex min-h-[44px] items-center gap-1.5">
                 <MapPin className="h-3.5 w-3.5 text-[#AE00FF]" aria-hidden="true" />
                 {portfolioData.personal.location}
               </span>
               <a
                 href={`tel:${portfolioData.personal.phone.replace(/\s+/g, "")}`}
-                className="inline-flex items-center gap-1.5 transition-colors hover:text-[#7A00B8]"
+                onClick={() => trackEvent("phone_click", { location: "footer" })}
+                className="inline-flex min-h-[44px] items-center gap-1.5 py-2 transition-colors hover:text-[#7A00B8]"
               >
                 <Phone className="h-3.5 w-3.5 text-[#AE00FF]" aria-hidden="true" />
                 {portfolioData.personal.phone}
               </a>
               <a
                 href={`mailto:${portfolioData.personal.email}`}
-                className="inline-flex items-center gap-1.5 transition-colors hover:text-[#7A00B8]"
+                onClick={() =>
+                  trackEvent("email_click", {
+                    location: "footer",
+                    method: "mailto",
+                  })
+                }
+                className="inline-flex min-h-[44px] items-center gap-1.5 py-2 transition-colors hover:text-[#7A00B8]"
               >
                 <Mail className="h-3.5 w-3.5 text-[#AE00FF]" aria-hidden="true" />
                 {portfolioData.personal.email}
@@ -130,35 +166,77 @@ export function Footer() {
             </address>
             <p className="font-mono text-[11px] text-[#2D3748]/70">
               Serving Pattambi, Perinthalmanna, Malappuram, Palakkad, Kerala, India &amp; Remote Worldwide · © {new Date().getFullYear()} {portfolioData.personal.name}
+              {showAnalyticsPrefs && (
+                <>
+                  {" · "}
+                  <button
+                    type="button"
+                    onClick={openAnalyticsPreferences}
+                    className="underline decoration-[#AE00FF]/50 underline-offset-2 hover:text-[#7A00B8]"
+                  >
+                    Analytics Preferences
+                  </button>
+                </>
+              )}
             </p>
           </div>
 
-          <div className="flex flex-col gap-4 lg:items-end">
-            <div className="flex flex-wrap items-center gap-5 sm:gap-6">
+          <div className="flex flex-col gap-2 lg:items-end">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 sm:gap-x-4">
               {portfolioData.navigation.map((item) => (
                 <TransitionLink
                   key={item.href}
                   href={item.href}
-                  className="text-sm font-medium text-[#2D3748] transition-colors hover:text-[#AE00FF]"
+                  className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center px-2 text-sm font-medium text-[#2D3748] transition-colors hover:text-[#AE00FF]"
                 >
                   {item.label}
                 </TransitionLink>
               ))}
             </div>
 
-            <div className="flex flex-wrap items-center gap-4">
+            <div className="flex flex-wrap items-center gap-2">
               {portfolioData.socials.map((social) => (
                 <a
                   key={social.name}
                   href={social.url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 font-mono text-xs text-[#7A00B8] transition-colors hover:text-[#AE00FF]"
+                  className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1 px-2.5 font-mono text-xs text-[#7A00B8] transition-colors hover:text-[#AE00FF]"
                 >
                   <span>{social.name}</span>
                   <ArrowUpRight className="h-3 w-3" />
                 </a>
               ))}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#2D3748]/80">
+              <span className="font-mono text-[11px] uppercase tracking-wider text-[#2D3748]/85">
+                Locations:
+              </span>
+              <TransitionLink
+                href="/locations"
+                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center px-1.5 font-medium hover:text-[#7A00B8]"
+              >
+                All
+              </TransitionLink>
+              <TransitionLink
+                href="/locations/pattambi"
+                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center px-1.5 font-medium hover:text-[#7A00B8]"
+              >
+                Pattambi
+              </TransitionLink>
+              <TransitionLink
+                href="/locations/malappuram"
+                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center px-1.5 font-medium hover:text-[#7A00B8]"
+              >
+                Malappuram
+              </TransitionLink>
+              <TransitionLink
+                href="/locations/palakkad"
+                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center px-1.5 font-medium hover:text-[#7A00B8]"
+              >
+                Palakkad
+              </TransitionLink>
             </div>
           </div>
         </div>

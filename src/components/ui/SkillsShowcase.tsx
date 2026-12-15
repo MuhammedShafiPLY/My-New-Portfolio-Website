@@ -276,10 +276,10 @@ export function SkillsShowcase({
       <div className="relative z-10 mx-auto max-w-6xl px-5 sm:px-8">
         {/* Heading matching image */}
         <motion.div
-          initial={prefersReducedMotion ? false : { opacity: 0, y: 18 }}
-          whileInView={{ opacity: 1, y: 0 }}
+          initial={prefersReducedMotion ? false : { y: 12 }}
+          whileInView={{ y: 0 }}
           viewport={{ once: true, amount: 0.05 }}
-          transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
+          transition={{ duration: 0.48, ease: [0.22, 1, 0.36, 1] }}
           className="mb-7 max-w-2xl sm:mb-8"
         >
           <h2 className="bg-gradient-to-r from-white via-[#B8B0CA] to-[#AE00FF] bg-clip-text font-display text-3xl font-extrabold leading-[1.06] tracking-[-0.03em] text-transparent sm:text-4xl lg:text-[2.85rem]">
@@ -298,15 +298,15 @@ export function SkillsShowcase({
           {tools.map((tool, idx) => (
             <motion.div
               key={tool.id}
-              initial={prefersReducedMotion ? false : { opacity: 0, y: 20 }}
+              initial={prefersReducedMotion ? false : { y: 12 }}
               animate={
                 prefersReducedMotion || gridInView
-                  ? { opacity: 1, y: 0 }
-                  : { opacity: 0, y: 20 }
+                  ? { y: 0 }
+                  : { y: 12 }
               }
               transition={{
-                duration: 0.45,
-                delay: idx * 0.04,
+                duration: 0.4,
+                delay: idx * 0.03,
                 ease: [0.22, 1, 0.36, 1],
               }}
               whileHover={prefersReducedMotion ? undefined : { y: -5, scale: 1.02 }}

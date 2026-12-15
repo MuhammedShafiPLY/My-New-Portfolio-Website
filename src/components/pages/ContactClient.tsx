@@ -1,7 +1,7 @@
 "use client";
 
-import React, { useState } from "react";
-import { AnimatePresence, motion } from "framer-motion";
+import React, { useEffect, useRef, useState } from "react";
+import { AnimatePresence, m } from "framer-motion";
 import {
   ArrowUpRight,
   Check,
@@ -13,6 +13,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { portfolioData } from "@/data/portfolioData";
+import { trackEvent } from "@/lib/analytics";
 import { useSafeReducedMotion } from "@/hooks/useSafeReducedMotion";
 import { TransitionLink } from "@/components/providers/TransitionProvider";
 import { MagneticButton } from "@/components/ui/MagneticButton";
@@ -80,19 +81,56 @@ export function ContactClient() {
   const [selectedType, setSelectedType] = useState<string>(
     portfolioData.contactProjectTypes[0]
   );
+  const [requestedLocation, setRequestedLocation] = useState<string | null>(null);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const requested = params.get("service");
+    const loc = params.get("location");
+    const safeLoc =
+      loc && ["Pattambi", "Malappuram", "Palakkad", "Perinthalmanna"].includes(loc)
+        ? loc
+        : null;
+
+    if (
+      (requested && portfolioData.contactProjectTypes.includes(requested)) ||
+      safeLoc
+    ) {
+      const id = window.setTimeout(() => {
+        if (requested && portfolioData.contactProjectTypes.includes(requested)) {
+          setSelectedType(requested);
+        }
+        if (safeLoc) {
+          setRequestedLocation(safeLoc);
+        }
+      }, 0);
+      return () => window.clearTimeout(id);
+    }
+  }, []);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [message, setMessage] = useState("");
+  const [website, setWebsite] = useState("");
   const [submitState, setSubmitState] = useState<ContactSubmitState | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const formStartedRef = useRef(false);
+
+  const handleFormStart = () => {
+    if (formStartedRef.current) return;
+    formStartedRef.current = true;
+    trackEvent("form_start", { form_id: "contact_page" });
+  };
 
   const whatsappDigits = portfolioData.personal.phone.replace(/\D/g, "");
   const directWhatsappHref = `https://wa.me/${whatsappDigits}?text=${encodeURIComponent(
-    `Hello ${portfolioData.personal.firstName}, I would like to discuss a web development project.`
+    requestedLocation
+      ? `Hello ${portfolioData.personal.firstName}, I am enquiring from ${requestedLocation} regarding a web development project.`
+      : `Hello ${portfolioData.personal.firstName}, I would like to discuss a web development project.`
   )}`;
 
   const handleCopyEmail = async () => {
+    trackEvent("email_click", { location: "contact_direct", method: "copy" });
     try {
       await navigator.clipboard.writeText(portfolioData.personal.email);
       setCopied(true);
@@ -119,6 +157,7 @@ export function ContactClient() {
           email,
           projectType: selectedType,
           message,
+          website,
           source: "contact-page",
         }),
       });
@@ -126,25 +165,48 @@ export function ContactClient() {
       const payload = (await response.json()) as {
         ok?: boolean;
         delivered?: boolean;
+        mode?: string;
         whatsappUrl?: string;
         mailtoUrl?: string;
         error?: string;
       };
 
       if (!response.ok || !payload.ok) {
+        trackEvent("contact_form_error", {
+          form_id: "contact_page",
+          status: response.status,
+        });
         setSubmitError(
           payload.error || "Please check your details and try again."
         );
         return;
       }
 
+      const confirmedDelivery = Boolean(payload.delivered);
+      if (confirmedDelivery) {
+        trackEvent("generate_lead", {
+          form_id: "contact_page",
+          project_type: selectedType,
+          delivery_mode: payload.mode || "server",
+        });
+      } else {
+        trackEvent("inquiry_handoff_prepared", {
+          form_id: "contact_page",
+          project_type: selectedType,
+        });
+      }
+
       setSubmitState({
-        delivered: Boolean(payload.delivered),
+        delivered: confirmedDelivery,
         whatsappUrl: payload.whatsappUrl || directWhatsappHref,
         mailtoUrl:
           payload.mailtoUrl || `mailto:${portfolioData.personal.email}`,
       });
     } catch {
+      trackEvent("contact_form_error", {
+        form_id: "contact_page",
+        status: "network_error",
+      });
       setSubmitError(
         "Network error while preparing your inquiry. Please use WhatsApp or direct email below."
       );
@@ -158,7 +220,7 @@ export function ContactClient() {
       {/* Animated Copy Toast Notification */}
       <AnimatePresence>
         {copied && (
-          <motion.div
+          <m.div
             initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 20, scale: 0.96 }}
             animate={prefersReducedMotion ? { opacity: 1 } : { opacity: 1, y: 0, scale: 1 }}
             exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 12, scale: 0.96 }}
@@ -169,7 +231,7 @@ export function ContactClient() {
           >
             <Check className="h-4 w-4 text-[#AE00FF]" />
             <span>Email copied to clipboard</span>
-          </motion.div>
+          </m.div>
         )}
       </AnimatePresence>
 
@@ -240,6 +302,12 @@ export function ContactClient() {
                 href={directWhatsappHref}
                 target="_blank"
                 rel="noopener noreferrer"
+                onClick={() =>
+                  trackEvent("whatsapp_click", {
+                    location: "contact_direct",
+                    intent: "consultation",
+                  })
+                }
                 className="flex items-center justify-between rounded-2xl border border-[#AE00FF]/35 bg-[#FAF7FC] px-5 py-3.5 transition-all duration-200 hover:border-[#AE00FF] hover:bg-white hover:shadow-[0_12px_28px_-12px_rgba(174,0,255,0.28)]"
               >
                 <span className="inline-flex items-center gap-2.5 font-mono text-sm font-medium text-[#0A0A0A]">
@@ -283,6 +351,9 @@ export function ContactClient() {
 
               <a
                 href={`tel:${portfolioData.personal.phone.replace(/\s+/g, "")}`}
+                onClick={() =>
+                  trackEvent("phone_click", { location: "contact_direct" })
+                }
                 className="flex items-center justify-between rounded-2xl border border-[#EAE2F0] bg-white px-5 py-3.5 transition-all duration-200 hover:border-[#AE00FF]/45 hover:bg-[#FAF7FC]"
               >
                 <span className="inline-flex items-center gap-2.5 font-mono text-sm font-medium text-[#0A0A0A]">
@@ -311,6 +382,35 @@ export function ContactClient() {
                     {area}
                   </span>
                 ))}
+              </div>
+              <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-[#EAE2F0] pt-3 text-xs">
+                <TransitionLink
+                  href="/locations/pattambi"
+                  className="inline-flex min-h-[44px] items-center font-medium text-[#7A00B8] hover:underline"
+                >
+                  Pattambi Guide
+                </TransitionLink>
+                <span aria-hidden="true">·</span>
+                <TransitionLink
+                  href="/locations/malappuram"
+                  className="inline-flex min-h-[44px] items-center font-medium text-[#7A00B8] hover:underline"
+                >
+                  Malappuram &amp; Perinthalmanna
+                </TransitionLink>
+                <span aria-hidden="true">·</span>
+                <TransitionLink
+                  href="/locations/palakkad"
+                  className="inline-flex min-h-[44px] items-center font-medium text-[#7A00B8] hover:underline"
+                >
+                  Palakkad Guide
+                </TransitionLink>
+                <span aria-hidden="true">·</span>
+                <TransitionLink
+                  href="/locations"
+                  className="inline-flex min-h-[44px] items-center font-medium text-[#7A00B8] hover:underline"
+                >
+                  All Locations
+                </TransitionLink>
               </div>
             </div>
           </RevealFade>
@@ -354,7 +454,7 @@ export function ContactClient() {
               <div className="p-6 sm:p-10">
                 <AnimatePresence mode="wait">
                   {submitState ? (
-                    <motion.div
+                    <m.div
                       key="contact-success"
                       initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 12 }}
                       animate={{ opacity: 1, y: 0 }}
@@ -409,6 +509,12 @@ export function ContactClient() {
                           href={submitState.whatsappUrl}
                           target="_blank"
                           rel="noopener noreferrer"
+                          onClick={() =>
+                            trackEvent("whatsapp_click", {
+                              location: "contact_handoff",
+                              intent: "form_handoff",
+                            })
+                          }
                           className="inline-flex items-center gap-2 rounded-full bg-[#AE00FF] px-5 py-3 font-mono text-xs font-medium text-white shadow-[0_8px_24px_-6px_rgba(174,0,255,0.55)] transition-transform hover:scale-[1.02]"
                         >
                           <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
@@ -416,6 +522,12 @@ export function ContactClient() {
                         </a>
                         <a
                           href={submitState.mailtoUrl}
+                          onClick={() =>
+                            trackEvent("email_click", {
+                              location: "contact_handoff",
+                              method: "mailto",
+                            })
+                          }
                           className="inline-flex items-center gap-2 rounded-full border border-[#EAE2F0] bg-[#FAF7FC] px-5 py-3 font-mono text-xs font-medium text-[#0A0A0A] transition-colors hover:border-[#AE00FF] hover:text-[#7A00B8]"
                         >
                           <Mail className="h-4 w-4 text-[#AE00FF]" aria-hidden="true" />
@@ -436,16 +548,32 @@ export function ContactClient() {
                           <span>Edit or Start New Brief</span>
                         </MagneticButton>
                       </div>
-                    </motion.div>
+                    </m.div>
                   ) : (
-                    <motion.form
+                    <m.form
                       key="contact-form"
                       initial={{ opacity: 1 }}
                       exit={{ opacity: 0 }}
                       onSubmit={handleSubmit}
                       className="space-y-6"
                     >
+                      <input
+                        type="text"
+                        name="website"
+                        tabIndex={-1}
+                        autoComplete="off"
+                        aria-hidden="true"
+                        value={website}
+                        onChange={(e) => setWebsite(e.target.value)}
+                        className="sr-only"
+                      />
                       <div>
+                        {requestedLocation && (
+                          <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-[#DFD2EE] bg-[#FAF7FC] px-3 py-1 font-mono text-[11px] text-[#7A00B8]">
+                            <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span>Regional focus: {requestedLocation}, Kerala</span>
+                          </div>
+                        )}
                         <span className="font-mono text-xs uppercase tracking-[0.16em] text-[#7A00B8]">
                           Project Type
                         </span>
@@ -458,7 +586,7 @@ export function ContactClient() {
                                 type="button"
                                 suppressHydrationWarning
                                 onClick={() => setSelectedType(type)}
-                                className={`rounded-full border px-3.5 py-1.5 font-mono text-xs transition-all duration-200 ${
+                                className={`min-h-[44px] rounded-full border px-4 py-2 font-mono text-xs transition-all duration-200 ${
                                   active
                                     ? "border-[#AE00FF] bg-[#AE00FF] text-white shadow-[0_0_20px_rgba(174,0,255,0.38)]"
                                     : "border-[#EAE2F0] bg-[#FAF7FC] text-[#2D3748] hover:border-[#AE00FF]/45 hover:text-[#7A00B8]"
@@ -485,7 +613,11 @@ export function ContactClient() {
                             required
                             suppressHydrationWarning
                             value={name}
-                            onChange={(e) => setName(e.target.value)}
+                            onFocus={handleFormStart}
+                            onChange={(e) => {
+                              handleFormStart();
+                              setName(e.target.value);
+                            }}
                             placeholder="Alex Rivera"
                             className="w-full rounded-xl border border-[#EAE2F0] bg-white px-4 py-3.5 text-sm text-[#0A0A0A] placeholder:text-[#2D3748]/45 transition-all duration-200 focus:border-[#AE00FF] focus:outline-none focus:ring-4 focus:ring-[#AE00FF]/15"
                           />
@@ -504,7 +636,11 @@ export function ContactClient() {
                             required
                             suppressHydrationWarning
                             value={email}
-                            onChange={(e) => setEmail(e.target.value)}
+                            onFocus={handleFormStart}
+                            onChange={(e) => {
+                              handleFormStart();
+                              setEmail(e.target.value);
+                            }}
                             placeholder="alex@company.com"
                             className="w-full rounded-xl border border-[#EAE2F0] bg-white px-4 py-3.5 text-sm text-[#0A0A0A] placeholder:text-[#2D3748]/45 transition-all duration-200 focus:border-[#AE00FF] focus:outline-none focus:ring-4 focus:ring-[#AE00FF]/15"
                           />
@@ -554,7 +690,7 @@ export function ContactClient() {
                           <Send className="h-4 w-4" />
                         </MagneticButton>
                       </div>
-                    </motion.form>
+                    </m.form>
                   )}
                 </AnimatePresence>
               </div>
@@ -570,7 +706,7 @@ export function ContactClient() {
                 </h3>
                 <TransitionLink
                   href="/services"
-                  className="font-mono text-xs text-[#7A00B8] hover:text-[#AE00FF]"
+                  className="inline-flex min-h-[44px] items-center font-mono text-xs text-[#7A00B8] hover:text-[#AE00FF]"
                 >
                   Full Service Guide →
                 </TransitionLink>
@@ -580,7 +716,13 @@ export function ContactClient() {
                   <TransitionLink
                     key={service.id}
                     href={`/services#${service.id}`}
-                    className="rounded-full border border-[#EAE2F0] bg-white px-3.5 py-1.5 font-mono text-xs text-[#2D3748] transition-colors hover:border-[#AE00FF]/50 hover:text-[#7A00B8]"
+                    onClick={() =>
+                      trackEvent("service_enquiry", {
+                        service_id: service.id,
+                        location: "contact_quick_links",
+                      })
+                    }
+                    className="inline-flex min-h-[44px] items-center rounded-full border border-[#EAE2F0] bg-white px-4 py-2 font-mono text-xs text-[#2D3748] transition-colors hover:border-[#AE00FF]/50 hover:text-[#7A00B8]"
                   >
                     {service.title}
                   </TransitionLink>

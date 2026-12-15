@@ -36,17 +36,20 @@ export async function generateMetadata({
   }
 
   return buildPageMetadata({
-    title: `${post.title} | Muhammed Shafi`,
-    description: post.excerpt,
+    title: post.seoTitle ?? `${post.title} | Muhammed Shafi`,
+    description: post.metaDescription ?? post.excerpt,
     path: `/blog/${post.slug}`,
     type: "article",
     keywords: [
+      ...(post.primaryKeyword ? [post.primaryKeyword] : []),
+      ...(post.secondaryKeywords ?? []),
       ...post.tags,
       post.category,
       "Muhammed Shafi Web Developer",
       "Web Developer in Kerala",
     ],
-    imageAlt: `${post.title} — Article by Muhammed Shafi`,
+    imageUrl: post.featuredImage?.url,
+    imageAlt: post.featuredImage?.alt ?? `${post.title} — Article by Muhammed Shafi`,
   });
 }
 
@@ -64,7 +67,9 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
   const relatedProjects = portfolioData.projects.filter((p) =>
     post.relatedProjectSlugs.includes(p.slug)
   );
-  const otherPosts = portfolioData.blogs.filter((b) => b.slug !== post.slug);
+  const otherPosts = post.relatedBlogSlugs?.length
+    ? portfolioData.blogs.filter((b) => post.relatedBlogSlugs?.includes(b.slug))
+    : portfolioData.blogs.filter((b) => b.slug !== post.slug).slice(0, 3);
 
   return (
     <>

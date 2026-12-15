@@ -3,7 +3,11 @@
 import React from "react";
 import { ArrowLeft, ArrowUpRight, Check, Sparkles } from "lucide-react";
 import type { ProjectItem } from "@/data/portfolioData";
-import { getProjectCaseStudyDetails } from "@/lib/caseStudyHelpers";
+import {
+  getProjectCaseStudyDetails,
+  getSpecialistServiceLinksForProject,
+} from "@/lib/caseStudyHelpers";
+import { trackEvent } from "@/lib/analytics";
 import { TransitionLink } from "@/components/providers/TransitionProvider";
 import { ImagePlaceholder } from "@/components/ui/ImagePlaceholder";
 import { MagneticButton } from "@/components/ui/MagneticButton";
@@ -24,6 +28,7 @@ export function CaseStudyClient({
   nextProject,
 }: CaseStudyClientProps) {
   const details = getProjectCaseStudyDetails(project);
+  const specialistServices = getSpecialistServiceLinksForProject(project);
 
   return (
     <article className="mx-auto max-w-6xl px-5 pb-16 pt-28 sm:px-8 sm:pt-36">
@@ -132,6 +137,20 @@ export function CaseStudyClient({
                 external
                 variant="primary"
                 size="md"
+                onClick={() => {
+                  let host = "external";
+                  try {
+                    host = project.liveUrl
+                      ? new URL(project.liveUrl).hostname
+                      : "external";
+                  } catch {
+                    host = "external";
+                  }
+                  trackEvent("external_project_click", {
+                    project_slug: project.slug,
+                    destination_host: host,
+                  });
+                }}
               >
                 <span>Visit Live Project</span>
                 <ArrowUpRight className="h-4 w-4" />
@@ -150,10 +169,12 @@ export function CaseStudyClient({
         <div className="group mt-10">
           <ImagePlaceholder
             imageUrl={project.imageUrl}
-            alt={`${project.title} hero showcase`}
+            alt={`${project.title} — ${project.category} website developed by Muhammed Shafi`}
             label={project.imagePlaceholder.label}
             dimensions={project.imagePlaceholder.dimensions}
             aspectClassName="aspect-[16/10]"
+            sizes="(max-width: 1200px) 94vw, 1152px"
+            priority
             badgeText={`HERO PLATE · ${project.index}`}
           />
         </div>
@@ -300,6 +321,7 @@ export function CaseStudyClient({
                   label={item.label}
                   dimensions={item.dimensions}
                   aspectClassName="aspect-[16/10]"
+                  sizes="(max-width: 768px) 94vw, 560px"
                   badgeText={`PLATE 0${idx + 1}`}
                 />
                 <p className="font-mono text-xs text-[#2D3748]/85">
@@ -327,11 +349,39 @@ export function CaseStudyClient({
           </div>
         </RevealFade>
 
+        <div className="mt-4 flex flex-wrap items-center gap-2">
+          <span className="font-mono text-[11px] uppercase tracking-wider text-[#7A00B8]">
+            Dedicated Service Guides:
+          </span>
+          {specialistServices.map((srv) => (
+            <TransitionLink
+              key={srv.slug}
+              href={`/services/${srv.slug}`}
+              onClick={() =>
+                trackEvent("service_enquiry", {
+                  service_id: srv.slug,
+                  location: `case_study_${project.slug}`,
+                })
+              }
+              className="inline-flex min-h-[44px] items-center gap-1 rounded-full border border-[#EAE2F0] bg-[#FAF7FC] px-4 py-2 font-mono text-xs text-[#7A00B8] transition-colors hover:border-[#AE00FF] hover:bg-white"
+            >
+              <span>{srv.label}</span>
+              <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </TransitionLink>
+          ))}
+        </div>
+
         <div className="mt-6 grid grid-cols-1 gap-5 md:grid-cols-3">
           {details.relatedServices.map((service) => (
             <SpotlightCard key={service.id} enableTilt={false}>
               <TransitionLink
                 href={`/services#${service.id}`}
+                onClick={() =>
+                  trackEvent("service_enquiry", {
+                    service_id: service.id,
+                    location: "case_study_related",
+                  })
+                }
                 className="flex h-full flex-col justify-between p-5"
               >
                 <div>
@@ -365,7 +415,16 @@ export function CaseStudyClient({
               </p>
             </div>
             <div className="flex shrink-0 flex-wrap gap-3">
-              <MagneticButton href="/contact" size="md">
+              <MagneticButton
+                href="/contact"
+                size="md"
+                onClick={() =>
+                  trackEvent("consultation_click", {
+                    cta_label: "case_study_discuss_project",
+                    location: project.slug,
+                  })
+                }
+              >
                 <span>Discuss Your Project</span>
                 <ArrowUpRight className="h-4 w-4" />
               </MagneticButton>
@@ -381,6 +440,13 @@ export function CaseStudyClient({
         <SpotlightCard variant="dark">
           <TransitionLink
             href={`/work/${nextProject.slug}`}
+            onClick={() =>
+              trackEvent("portfolio_click", {
+                project_slug: nextProject.slug,
+                project_category: nextProject.category,
+                location: "case_study_next",
+              })
+            }
             className="flex flex-col justify-between gap-6 p-8 sm:flex-row sm:items-center sm:p-12"
           >
             <div className="min-w-0">

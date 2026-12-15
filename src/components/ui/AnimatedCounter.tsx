@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import { animate, useInView } from "framer-motion";
 import { useSafeReducedMotion } from "@/hooks/useSafeReducedMotion";
 
 interface AnimatedCounterProps {
@@ -13,24 +12,48 @@ interface AnimatedCounterProps {
 export function AnimatedCounter({
   value,
   suffix = "",
-  duration = 1.4,
+  duration = 1.2,
 }: AnimatedCounterProps) {
   const ref = useRef<HTMLSpanElement>(null);
-  const isInView = useInView(ref, { once: true, amount: "some" });
   const prefersReducedMotion = useSafeReducedMotion();
-  const [display, setDisplay] = useState<number>(0);
+  const [display, setDisplay] = useState<number>(value);
 
   useEffect(() => {
-    if (prefersReducedMotion || !isInView) return;
+    if (prefersReducedMotion || !ref.current) return;
+    const node = ref.current;
+    let rafId = 0;
+    let started = false;
 
-    const controls = animate(0, value, {
-      duration,
-      ease: [0.22, 1, 0.36, 1],
-      onUpdate: (latest) => setDisplay(Math.round(latest)),
-    });
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (started || !entries[0]?.isIntersecting) return;
+        started = true;
+        observer.disconnect();
 
-    return () => controls.stop();
-  }, [isInView, value, duration, prefersReducedMotion]);
+        const startTime = performance.now();
+        const durationMs = duration * 1000;
+
+        const tick = (now: number) => {
+          const progress = Math.min(1, (now - startTime) / durationMs);
+          const eased = 1 - Math.pow(1 - progress, 3);
+          setDisplay(Math.round(value * eased));
+          if (progress < 1) {
+            rafId = window.requestAnimationFrame(tick);
+          }
+        };
+
+        rafId = window.requestAnimationFrame(tick);
+      },
+      { threshold: 0.1 }
+    );
+
+    observer.observe(node);
+
+    return () => {
+      observer.disconnect();
+      if (rafId) window.cancelAnimationFrame(rafId);
+    };
+  }, [value, duration, prefersReducedMotion]);
 
   return (
     <span ref={ref} className="tabular-nums">

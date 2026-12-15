@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, m } from "framer-motion";
 import { portfolioData } from "@/data/portfolioData";
 import { useSafeReducedMotion } from "@/hooks/useSafeReducedMotion";
 import { MaskedLines, RevealFade, ScrollHairline } from "@/components/ui/MaskedReveal";
@@ -68,23 +68,12 @@ export function WorkClient() {
                 type="button"
                 suppressHydrationWarning
                 onClick={() => setActiveCategory(category)}
-                className={`relative rounded-full px-4 py-2 font-mono text-xs uppercase tracking-wider transition-colors duration-200 ${
+                className={`relative min-h-[44px] rounded-full px-4 py-2.5 font-mono text-xs uppercase tracking-wider transition-all duration-200 ${
                   isActive
-                    ? "text-white"
+                    ? "bg-[#AE00FF] text-white shadow-[0_0_22px_rgba(174,0,255,0.48)]"
                     : "border border-[#EAE2F0] bg-[#FAF7FC] text-[#2D3748] hover:border-[#AE00FF]/45 hover:text-[#7A00B8]"
                 }`}
               >
-                {isActive && (
-                  <motion.span
-                    layoutId="work-filter-pill"
-                    transition={
-                      prefersReducedMotion
-                        ? { duration: 0 }
-                        : { type: "spring", stiffness: 400, damping: 32 }
-                    }
-                    className="absolute inset-0 -z-10 rounded-full bg-[#AE00FF] shadow-[0_0_22px_rgba(174,0,255,0.48)]"
-                  />
-                )}
                 {category}
               </button>
             );
@@ -99,25 +88,24 @@ export function WorkClient() {
 
       {/* Filterable Project Grid */}
       <h2 className="sr-only">Client Portfolio Projects</h2>
-      <motion.div
-        layout={!prefersReducedMotion}
-        className="mt-10 grid grid-cols-1 gap-8 md:grid-cols-2"
-      >
+      <div className="mt-10 grid grid-cols-1 gap-8 md:grid-cols-2">
         <AnimatePresence mode="popLayout">
-          {filteredProjects.map((project) => (
-            <motion.div
+          {filteredProjects.map((project, idx) => (
+            <m.div
               key={project.id}
-              layout={!prefersReducedMotion}
               initial={prefersReducedMotion ? false : { opacity: 0, scale: 0.97 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.96 }}
               transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
             >
-              <ProjectCard project={project} />
-            </motion.div>
+              <ProjectCard
+                project={project}
+                priority={activeCategory === "All" && idx < 2}
+              />
+            </m.div>
           ))}
         </AnimatePresence>
-      </motion.div>
+      </div>
 
       <ScrollHairline className="mt-20" />
     </div>

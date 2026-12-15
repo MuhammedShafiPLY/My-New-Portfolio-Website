@@ -1,4 +1,6 @@
 import { portfolioData } from "@/data/portfolioData";
+import { locationLandingPages } from "@/data/locationLandingPages";
+import { serviceLandingPages } from "@/data/serviceLandingPages";
 import { SITE_URL, absoluteUrl } from "@/lib/seo";
 
 export const dynamic = "force-static";
@@ -26,6 +28,7 @@ export async function GET() {
     `- [About](${absoluteUrl("/about")}): Experience timeline, Skillmate training background, Zaynlo leadership, education, and resume projects.`,
     `- [Services](${absoluteUrl("/services")}): Full Stack Development, WordPress & WooCommerce, UI/UX Implementation, Responsive Web Design, Technical SEO, and Backend API Integration.`,
     `- [Work & Case Studies](${absoluteUrl("/work")}): Complete archive of ${projects.length} live client websites and technical case studies.`,
+    `- [Locations](${absoluteUrl("/locations")}): Local service coverage directory from Pattambi studio base to Malappuram, Perinthalmanna, and Palakkad.`,
     `- [Blog](${absoluteUrl("/blog")}): Articles on 60fps scroll motion, landing page UX architecture, and React/Next.js systems.`,
     `- [Contact](${absoluteUrl("/contact")}): Consultation process, Kerala service areas, direct WhatsApp/email channels, and project inquiry.`,
     "",
@@ -34,6 +37,20 @@ export async function GET() {
     ...services.map(
       (service) =>
         `- **${service.title}** (${service.timeline}) — ${service.description} Tools: ${service.tools.join(", ")}. URL: ${absoluteUrl(`/services#${service.id}`)}`
+    ),
+    "",
+    "## Specialist Service Landing Pages",
+    "",
+    ...serviceLandingPages.map(
+      (landing) =>
+        `- [${landing.shortLabel}](${absoluteUrl(`/services/${landing.slug}`)}): ${landing.metaDescription} Timeline: ${landing.timeline}.`
+    ),
+    "",
+    "## Kerala Service Locations",
+    "",
+    ...locationLandingPages.map(
+      (loc) =>
+        `- [Web Developer in ${loc.locationName}](${absoluteUrl(`/locations/${loc.slug}`)}): ${loc.metaDescription} (${loc.districtLabel})`
     ),
     "",
     "## Technical Stack & Expertise",

@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 import { usePathname } from "next/navigation";
-import Lenis from "lenis";
+import type Lenis from "lenis";
 
 declare global {
   interface Window {
@@ -17,30 +17,42 @@ export function SmoothScrollProvider({ children }: { children: React.ReactNode }
     const prefersReducedMotion = window.matchMedia(
       "(prefers-reduced-motion: reduce)"
     ).matches;
+    const isCoarsePointer = window.matchMedia("(pointer: coarse)").matches;
 
-    if (prefersReducedMotion) return;
+    // Preserve native mobile momentum scrolling & reduced-motion accessibility
+    if (prefersReducedMotion || isCoarsePointer) return;
 
-    const lenis = new Lenis({
-      duration: 1.15,
-      easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
-      smoothWheel: true,
-      touchMultiplier: 1.5,
+    let cancelled = false;
+    let rafId = 0;
+    let lenisInstance: Lenis | null = null;
+
+    import("lenis").then(({ default: LenisConstructor }) => {
+      if (cancelled) return;
+
+      lenisInstance = new LenisConstructor({
+        duration: 1.1,
+        easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
+        smoothWheel: true,
+      });
+
+      window.__lenis = lenisInstance;
+
+      const raf = (time: number) => {
+        if (cancelled || !lenisInstance) return;
+        lenisInstance.raf(time);
+        rafId = requestAnimationFrame(raf);
+      };
+
+      rafId = requestAnimationFrame(raf);
     });
 
-    window.__lenis = lenis;
-
-    let rafId = 0;
-    function raf(time: number) {
-      lenis.raf(time);
-      rafId = requestAnimationFrame(raf);
-    }
-
-    rafId = requestAnimationFrame(raf);
-
     return () => {
-      cancelAnimationFrame(rafId);
-      lenis.destroy();
-      window.__lenis = undefined;
+      cancelled = true;
+      if (rafId) cancelAnimationFrame(rafId);
+      if (lenisInstance) {
+        lenisInstance.destroy();
+        window.__lenis = undefined;
+      }
     };
   }, []);
 

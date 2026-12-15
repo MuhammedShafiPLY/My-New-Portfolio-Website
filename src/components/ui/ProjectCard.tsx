@@ -3,6 +3,7 @@
 import React from "react";
 import { ArrowUpRight } from "lucide-react";
 import type { ProjectItem } from "@/data/portfolioData";
+import { trackEvent } from "@/lib/analytics";
 import { TransitionLink } from "@/components/providers/TransitionProvider";
 import { SpotlightCard } from "@/components/ui/SpotlightCard";
 import { ImagePlaceholder } from "@/components/ui/ImagePlaceholder";
@@ -12,17 +13,26 @@ interface ProjectCardProps {
   featuredLayout?: boolean;
   showIndex?: boolean;
   compact?: boolean;
+  priority?: boolean;
 }
 
 export function ProjectCard({
   project,
   showIndex = true,
   compact = false,
+  priority = false,
 }: ProjectCardProps) {
   return (
     <SpotlightCard className="h-full">
       <TransitionLink
         href={`/work/${project.slug}`}
+        onClick={() =>
+          trackEvent("portfolio_click", {
+            project_slug: project.slug,
+            project_category: project.category,
+            location: compact ? "home_horizontal_showcase" : "work_grid",
+          })
+        }
         className={`flex h-full flex-col justify-between ${
           compact ? "p-4 sm:p-5" : "p-5 sm:p-6"
         }`}
@@ -30,10 +40,16 @@ export function ProjectCard({
         <div>
           <ImagePlaceholder
             imageUrl={project.imageUrl}
-            alt={`${project.title} preview`}
+            alt={`${project.title} — ${project.category} website developed by Muhammed Shafi`}
             label={project.imagePlaceholder.label}
             dimensions={project.imagePlaceholder.dimensions}
             aspectClassName={compact ? "aspect-[16/9]" : "aspect-[16/10]"}
+            sizes={
+              compact
+                ? "(max-width: 640px) 84vw, 380px"
+                : "(max-width: 768px) 94vw, 540px"
+            }
+            priority={priority}
             badgeText={showIndex ? `PROJECT ${project.index}` : undefined}
           />
 

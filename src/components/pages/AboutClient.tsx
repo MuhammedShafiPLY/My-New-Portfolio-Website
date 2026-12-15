@@ -1,13 +1,8 @@
 "use client";
 
-import React, { useRef } from "react";
+import React from "react";
 import Image from "next/image";
-import {
-  motion,
-  useScroll,
-  useSpring,
-  useTransform,
-} from "framer-motion";
+import { m } from "framer-motion";
 import {
   ArrowRight,
   ArrowUpRight,
@@ -22,6 +17,8 @@ import {
   Phone,
 } from "lucide-react";
 import { portfolioData } from "@/data/portfolioData";
+import { serviceLandingPages } from "@/data/serviceLandingPages";
+import { trackEvent } from "@/lib/analytics";
 import { TransitionLink } from "@/components/providers/TransitionProvider";
 import { ImagePlaceholder } from "@/components/ui/ImagePlaceholder";
 import { MagneticButton } from "@/components/ui/MagneticButton";
@@ -36,27 +33,7 @@ import { DarkMotionBackdrop } from "@/components/ui/MotionGraphics";
 import { useSafeReducedMotion } from "@/hooks/useSafeReducedMotion";
 
 export function AboutClient() {
-  const heroRef = useRef<HTMLElement>(null);
-  const timelineRef = useRef<HTMLDivElement>(null);
   const prefersReducedMotion = useSafeReducedMotion();
-
-  const { scrollYProgress: heroScroll } = useScroll({
-    target: heroRef,
-    offset: ["start start", "end start"],
-  });
-  const smoothHeroScroll = useSpring(heroScroll, {
-    stiffness: 110,
-    damping: 24,
-    mass: 0.4,
-  });
-  const heroOrbY = useTransform(smoothHeroScroll, [0, 1], [0, 80]);
-  const heroRingRotate = useTransform(smoothHeroScroll, [0, 1], [0, 65]);
-
-  const { scrollYProgress } = useScroll({
-    target: timelineRef,
-    offset: ["start 75%", "end 65%"],
-  });
-  const lineScaleY = useTransform(scrollYProgress, [0, 1], [0, 1]);
 
   return (
     <div className="relative overflow-x-clip pb-12">
@@ -64,7 +41,6 @@ export function AboutClient() {
           SIMPLE ABOUT BANNER (Matching Home Page Banner Style)
       ===================================================================== */}
       <section
-        ref={heroRef}
         className="relative flex min-h-[78vh] items-center pb-12 pt-24 sm:pb-16 sm:pt-28"
       >
         <div
@@ -72,19 +48,11 @@ export function AboutClient() {
           className="bg-arch-grid pointer-events-none absolute inset-0 [mask-image:radial-gradient(ellipse_75%_65%_at_50%_40%,#000_55%,transparent_100%)]"
         />
 
-        <motion.div
+        <div
           aria-hidden="true"
-          style={prefersReducedMotion ? undefined : { y: heroOrbY }}
-          animate={
-            prefersReducedMotion
-              ? undefined
-              : {
-                  scale: [1, 1.07, 1],
-                  opacity: [0.46, 0.68, 0.46],
-                }
-          }
-          transition={{ duration: 9, repeat: Infinity, ease: "easeInOut" }}
-          className="pointer-events-none absolute left-1/2 top-14 h-[360px] w-[360px] -translate-x-1/2 rounded-full blur-3xl sm:h-[480px] sm:w-[480px]"
+          className={`pointer-events-none absolute left-1/2 top-14 h-[360px] w-[360px] -translate-x-1/2 rounded-full blur-3xl sm:h-[480px] sm:w-[480px] ${
+            prefersReducedMotion ? "opacity-55" : "animate-hero-orb"
+          }`}
         >
           <div
             className="h-full w-full rounded-full"
@@ -93,13 +61,14 @@ export function AboutClient() {
                 "radial-gradient(circle, rgba(174, 0, 255, 0.18) 0%, rgba(122, 0, 184, 0.08) 48%, transparent 72%)",
             }}
           />
-        </motion.div>
+        </div>
 
-        <motion.svg
+        <svg
           aria-hidden="true"
           viewBox="0 0 320 320"
-          style={prefersReducedMotion ? undefined : { rotate: heroRingRotate }}
-          className="pointer-events-none absolute right-[6%] top-24 hidden h-56 w-56 opacity-30 lg:block"
+          className={`pointer-events-none absolute right-[6%] top-24 hidden h-56 w-56 opacity-30 lg:block ${
+            prefersReducedMotion ? "" : "animate-slow-spin"
+          }`}
         >
           <circle
             cx="160"
@@ -119,16 +88,11 @@ export function AboutClient() {
             strokeWidth="1"
           />
           <circle cx="160" cy="12" r="4" fill="#AE00FF" />
-        </motion.svg>
+        </svg>
 
         <div className="relative z-10 mx-auto grid w-full max-w-6xl grid-cols-1 items-center gap-10 px-5 sm:px-8 lg:grid-cols-12 lg:gap-12">
           <div className="lg:col-span-7">
-            <motion.div
-              initial={prefersReducedMotion ? false : { opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
-              className="mb-6 flex flex-wrap items-center gap-3"
-            >
+            <div className="mb-6 flex flex-wrap items-center gap-3">
               <span className="inline-flex items-center gap-2 rounded-full border border-[#EAE2F0] bg-white/95 px-3.5 py-1.5 font-mono text-xs font-medium uppercase tracking-[0.16em] text-[#0A0A0A] shadow-sm backdrop-blur-sm">
                 <span className="h-1.5 w-1.5 rounded-full bg-[#AE00FF] shadow-[0_0_8px_#AE00FF]" />
                 {portfolioData.personal.name}
@@ -136,96 +100,74 @@ export function AboutClient() {
               <span className="font-mono text-xs uppercase tracking-[0.14em] text-[#7A00B8]">
                 {portfolioData.personal.role}
               </span>
-            </motion.div>
+            </div>
 
             <MaskedLines
               as="h1"
               immediate
-              delayOffset={0.06}
               className="max-w-xl"
               lines={["Full Stack Developer,", "Trainer & Agency Founder."]}
               lineClassName="font-display text-[clamp(2.25rem,4vw,3.5rem)] font-extrabold leading-[1.06] tracking-[-0.03em] bg-gradient-to-r from-[#0A0A0A] via-[#2F1547] to-[#AE00FF] bg-clip-text text-transparent"
             />
 
-            <motion.p
-              initial={prefersReducedMotion ? false : { opacity: 0, y: 16 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{
-                duration: 0.6,
-                delay: 0.28,
-                ease: [0.22, 1, 0.36, 1],
-              }}
-              className="mt-5 max-w-xl text-base leading-relaxed text-[#2D3748] sm:text-lg"
-            >
+            <p className="mt-5 max-w-xl text-base leading-relaxed text-[#2D3748] sm:text-lg">
               {portfolioData.personal.shortBio}
-            </motion.p>
+            </p>
 
-            <motion.div
-              initial={prefersReducedMotion ? false : { opacity: 0, y: 16 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{
-                duration: 0.6,
-                delay: 0.36,
-                ease: [0.22, 1, 0.36, 1],
-              }}
-              className="mt-7 flex flex-wrap items-center gap-4"
-            >
+            <div className="mt-7 flex flex-wrap items-center gap-4">
               <MagneticButton href="/work" size="lg">
                 <span>View Selected Work</span>
                 <ArrowRight className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-1" />
               </MagneticButton>
-              <MagneticButton href="/contact" variant="secondary" size="lg">
+              <MagneticButton
+                href="/contact"
+                variant="secondary"
+                size="lg"
+                onClick={() =>
+                  trackEvent("consultation_click", {
+                    cta_label: "about_get_in_touch",
+                    location: "about_hero",
+                  })
+                }
+              >
                 <span>Get in Touch</span>
                 <ArrowUpRight className="h-4 w-4 text-[#AE00FF]" />
               </MagneticButton>
-            </motion.div>
+            </div>
 
-            <motion.div
-              initial={prefersReducedMotion ? false : { opacity: 0, y: 14 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{
-                duration: 0.55,
-                delay: 0.44,
-                ease: [0.22, 1, 0.36, 1],
-              }}
-              className="mt-7 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-[#EAE2F0] pt-5 font-mono text-xs text-[#2D3748]"
-            >
-              <span className="inline-flex items-center gap-1.5">
+            <div className="mt-7 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-[#EAE2F0] pt-5 font-mono text-xs text-[#2D3748]">
+              <span className="inline-flex min-h-[44px] items-center gap-1.5">
                 <MapPin className="h-3.5 w-3.5 text-[#AE00FF]" />
                 {portfolioData.personal.location}
               </span>
               <a
                 href={`mailto:${portfolioData.personal.email}`}
-                className="inline-flex items-center gap-1.5 transition-colors hover:text-[#AE00FF]"
+                onClick={() =>
+                  trackEvent("email_click", {
+                    location: "about_hero",
+                    method: "mailto",
+                  })
+                }
+                className="inline-flex min-h-[44px] items-center gap-1.5 transition-colors hover:text-[#AE00FF]"
               >
                 <Mail className="h-3.5 w-3.5 text-[#AE00FF]" />
                 {portfolioData.personal.email}
               </a>
               <a
                 href={`tel:${portfolioData.personal.phone.replace(/\s+/g, "")}`}
-                className="inline-flex items-center gap-1.5 transition-colors hover:text-[#AE00FF]"
+                onClick={() =>
+                  trackEvent("phone_click", { location: "about_hero" })
+                }
+                className="inline-flex min-h-[44px] items-center gap-1.5 transition-colors hover:text-[#AE00FF]"
               >
                 <Phone className="h-3.5 w-3.5 text-[#AE00FF]" />
                 {portfolioData.personal.phone}
               </a>
-            </motion.div>
+            </div>
           </div>
 
           <div className="lg:col-span-5">
-            <motion.div
-              initial={
-                prefersReducedMotion
-                  ? false
-                  : { opacity: 0, y: 20, scale: 0.97 }
-              }
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              transition={{
-                duration: 0.68,
-                delay: 0.2,
-                ease: [0.22, 1, 0.36, 1],
-              }}
-              className="relative mx-auto max-w-[350px]"
-            >
+            <div className="relative mx-auto max-w-[350px]">
               <div
                 aria-hidden="true"
                 className="pointer-events-none absolute inset-4 rounded-full opacity-60 blur-3xl"
@@ -237,10 +179,12 @@ export function AboutClient() {
               {portfolioData.personal.portrait.imageUrl ? (
                 <Image
                   src={portfolioData.personal.portrait.imageUrl}
-                  alt={portfolioData.personal.name}
-                  width={1086}
-                  height={1448}
+                  alt={`${portfolioData.personal.name} — Full Stack Web Developer and Trainer in Kerala`}
+                  width={720}
+                  height={960}
                   priority
+                  fetchPriority="high"
+                  sizes="(max-width: 1024px) 85vw, 350px"
                   className="relative z-10 h-auto w-full select-none object-contain drop-shadow-[0_22px_28px_rgba(10,10,10,0.22)] transition-transform duration-500 ease-out hover:scale-[1.02]"
                 />
               ) : (
@@ -253,7 +197,7 @@ export function AboutClient() {
                   className="relative z-10 bg-white shadow-sm"
                 />
               )}
-            </motion.div>
+            </div>
           </div>
         </div>
       </section>
@@ -279,16 +223,61 @@ export function AboutClient() {
               ))}
               <RevealFade delay={0.14} y={14}>
                 <p className="text-sm leading-relaxed text-[#2D3748] sm:text-base">
-                  Based in Pattambi, Kerala, I partner directly with businesses across{" "}
-                  <strong className="font-semibold text-[#0A0A0A]">
-                    Perinthalmanna, Malappuram, Palakkad, Kerala, India, and remote global teams
-                  </strong>{" "}
-                  through{" "}
+                  Based in{" "}
                   <TransitionLink
-                    href="/services"
+                    href="/locations/pattambi"
+                    className="font-semibold text-[#0A0A0A] underline-offset-4 hover:text-[#7A00B8] hover:underline"
+                  >
+                    Pattambi, Kerala
+                  </TransitionLink>
+                  , I partner directly with businesses across{" "}
+                  <TransitionLink
+                    href="/locations/malappuram"
+                    className="font-semibold text-[#0A0A0A] underline-offset-4 hover:text-[#7A00B8] hover:underline"
+                  >
+                    Perinthalmanna &amp; Malappuram
+                  </TransitionLink>
+                  ,{" "}
+                  <TransitionLink
+                    href="/locations/palakkad"
+                    className="font-semibold text-[#0A0A0A] underline-offset-4 hover:text-[#7A00B8] hover:underline"
+                  >
+                    Palakkad
+                  </TransitionLink>
+                  ,{" "}
+                  <TransitionLink
+                    href="/locations"
+                    className="font-semibold text-[#0A0A0A] underline-offset-4 hover:text-[#7A00B8] hover:underline"
+                  >
+                    Kerala, India &amp; remote global teams
+                  </TransitionLink>{" "}
+                  across{" "}
+                  <TransitionLink
+                    href="/services/wordpress-development"
                     className="font-medium text-[#7A00B8] underline-offset-4 hover:underline"
                   >
-                    Full Stack, WordPress, and Technical SEO services
+                    WordPress
+                  </TransitionLink>
+                  ,{" "}
+                  <TransitionLink
+                    href="/services/ecommerce-development"
+                    className="font-medium text-[#7A00B8] underline-offset-4 hover:underline"
+                  >
+                    eCommerce
+                  </TransitionLink>
+                  ,{" "}
+                  <TransitionLink
+                    href="/services/full-stack-development"
+                    className="font-medium text-[#7A00B8] underline-offset-4 hover:underline"
+                  >
+                    Full Stack MERN
+                  </TransitionLink>
+                  , and{" "}
+                  <TransitionLink
+                    href="/services/nextjs-development"
+                    className="font-medium text-[#7A00B8] underline-offset-4 hover:underline"
+                  >
+                    Next.js &amp; React
                   </TransitionLink>
                   , backed by{" "}
                   <TransitionLink
@@ -349,19 +338,19 @@ export function AboutClient() {
             </h3>
           </div>
 
-          <div ref={timelineRef} className="relative pl-8 sm:pl-12">
+          <div className="relative pl-8 sm:pl-12">
             <div
               aria-hidden="true"
               className="absolute bottom-2 left-[11px] top-2 w-[2px] bg-white/10 sm:left-[15px]"
             />
 
-            <motion.div
+            <m.div
               aria-hidden="true"
-              style={
-                prefersReducedMotion
-                  ? undefined
-                  : { scaleY: lineScaleY, originY: 0 }
-              }
+              initial={prefersReducedMotion ? false : { scaleY: 0 }}
+              whileInView={{ scaleY: 1 }}
+              viewport={{ once: true, amount: "some" }}
+              transition={{ duration: 0.9, ease: [0.22, 1, 0.36, 1] }}
+              style={{ originY: 0 }}
               className="absolute bottom-2 left-[11px] top-2 w-[2px] bg-gradient-to-b from-[#7A00B8] via-[#AE00FF] to-[#D966FF] shadow-[0_0_18px_rgba(174,0,255,0.85)] sm:left-[15px]"
             />
 
@@ -569,6 +558,28 @@ export function AboutClient() {
               </div>
             </div>
           </RevealFade>
+        </div>
+
+        {/* Specialist Services Link Strip */}
+        <div className="mt-8 flex flex-wrap items-center gap-2.5">
+          <span className="font-mono text-xs uppercase tracking-[0.14em] text-[#7A00B8]">
+            Explore Services:
+          </span>
+          {serviceLandingPages.map((srv) => (
+            <TransitionLink
+              key={srv.slug}
+              href={`/services/${srv.slug}`}
+              onClick={() =>
+                trackEvent("service_enquiry", {
+                  service_id: srv.slug,
+                  location: "about_skills_links",
+                })
+              }
+              className="inline-flex min-h-[44px] items-center rounded-full border border-[#EAE2F0] bg-[#FAF7FC] px-4 py-2 font-mono text-xs text-[#2D3748] transition-colors hover:border-[#AE00FF]/45 hover:bg-white hover:text-[#7A00B8]"
+            >
+              {srv.shortLabel}
+            </TransitionLink>
+          ))}
         </div>
 
         <ScrollHairline className="mt-12" />

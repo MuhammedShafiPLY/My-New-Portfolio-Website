@@ -16,7 +16,7 @@ export const metadata: Metadata = buildPageMetadata({
     "React.js Developer Kerala",
     "Web Developer in Kerala",
   ],
-  imageUrl: "/images/projects/advozodigital.png",
+  imageUrl: "/images/projects/advozodigital.webp",
   imageAlt: "Selected client websites built by Muhammed Shafi",
 });
 

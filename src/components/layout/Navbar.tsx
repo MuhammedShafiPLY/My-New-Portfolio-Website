@@ -1,10 +1,12 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import Image from "next/image";
 import { usePathname } from "next/navigation";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, m } from "framer-motion";
 import { ArrowUpRight, Menu, X } from "lucide-react";
 import { portfolioData } from "@/data/portfolioData";
+import { serviceLandingPages } from "@/data/serviceLandingPages";
 import { TransitionLink } from "@/components/providers/TransitionProvider";
 import { useSafeReducedMotion } from "@/hooks/useSafeReducedMotion";
 
@@ -44,13 +46,15 @@ export function Navbar() {
           {/* Brand Logo from public/Logo/logo.png */}
           <TransitionLink
             href="/"
-            className="group flex items-center gap-2.5 rounded-full py-0.5 pl-1 pr-2 transition-transform duration-200 hover:scale-[1.02]"
+            className="group flex min-h-[44px] items-center gap-2.5 rounded-full py-1.5 pl-1.5 pr-2.5 transition-transform duration-200 hover:scale-[1.02]"
             aria-label={`${portfolioData.personal.name} Home`}
           >
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
+            <Image
               src={portfolioData.personal.logoUrl}
               alt={portfolioData.personal.name}
+              width={360}
+              height={120}
+              priority
               className="h-7 w-auto object-contain sm:h-8"
             />
           </TransitionLink>
@@ -59,29 +63,49 @@ export function Navbar() {
           <ul className="hidden items-center gap-1 md:flex">
             {portfolioData.navigation.map((item) => {
               const active = isRouteActive(item.href);
+              const isServices = item.href === "/services";
               return (
-                <li key={item.href}>
+                <li
+                  key={item.href}
+                  className={isServices ? "group relative" : undefined}
+                >
                   <TransitionLink
                     href={item.href}
-                    className={`relative rounded-full px-4 py-1.5 text-sm font-medium transition-colors duration-200 ${
+                    className={`relative inline-flex items-center rounded-full px-4 py-1.5 text-sm font-medium transition-all duration-200 ${
                       active
-                        ? "text-white"
+                        ? "bg-[#AE00FF] text-white shadow-[0_0_22px_rgba(174,0,255,0.48)]"
                         : "text-[#2D3748] hover:text-[#0A0A0A]"
                     }`}
                   >
-                    {active && (
-                      <motion.span
-                        layoutId="nav-active-pill"
-                        transition={
-                          prefersReducedMotion
-                            ? { duration: 0 }
-                            : { type: "spring", stiffness: 380, damping: 30 }
-                        }
-                        className="absolute inset-0 -z-10 rounded-full bg-[#AE00FF] shadow-[0_0_22px_rgba(174,0,255,0.48)]"
-                      />
-                    )}
                     {item.label}
                   </TransitionLink>
+
+                  {isServices && (
+                    <div className="invisible absolute left-1/2 top-full z-50 w-64 -translate-x-1/2 pt-3 opacity-0 transition-all duration-200 group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100">
+                      <div className="rounded-2xl border border-[#EAE2F0] bg-white p-2 shadow-[0_18px_40px_-14px_rgba(7,6,11,0.18)]">
+                        <TransitionLink
+                          href="/services"
+                          className="block rounded-xl px-3.5 py-2 font-mono text-[11px] uppercase tracking-wider text-[#7A00B8] hover:bg-[#FAF7FC]"
+                        >
+                          All Services Hub →
+                        </TransitionLink>
+                        <div className="my-1 border-t border-[#EAE2F0]" />
+                        {serviceLandingPages.map((service) => (
+                          <TransitionLink
+                            key={service.slug}
+                            href={`/services/${service.slug}`}
+                            className={`block rounded-xl px-3.5 py-2 text-xs font-medium transition-colors ${
+                              pathname === `/services/${service.slug}`
+                                ? "bg-[#FAF7FC] text-[#AE00FF]"
+                                : "text-[#2D3748] hover:bg-[#FAF7FC] hover:text-[#7A00B8]"
+                            }`}
+                          >
+                            {service.shortLabel}
+                          </TransitionLink>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                 </li>
               );
             })}
@@ -110,7 +134,7 @@ export function Navbar() {
               onClick={() => setMobileOpen((prev) => !prev)}
               aria-label={mobileOpen ? "Close menu" : "Open menu"}
               aria-expanded={mobileOpen}
-              className="flex h-9 w-9 items-center justify-center rounded-full border border-[#EAE2F0] bg-[#FAF7FC] text-[#0A0A0A] transition-colors hover:border-[#AE00FF]/50 hover:bg-white md:hidden"
+              className="flex h-11 w-11 items-center justify-center rounded-full border border-[#EAE2F0] bg-[#FAF7FC] text-[#0A0A0A] transition-colors hover:border-[#AE00FF]/50 hover:bg-white md:hidden"
             >
               {mobileOpen ? (
                 <X className="h-4 w-4" />
@@ -125,7 +149,7 @@ export function Navbar() {
       {/* Full-Screen Animated Mobile Menu Drawer */}
       <AnimatePresence>
         {mobileOpen && (
-          <motion.div
+          <m.div
             key="mobile-drawer"
             initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: "-4%" }}
             animate={prefersReducedMotion ? { opacity: 1 } : { opacity: 1, y: "0%" }}
@@ -149,7 +173,7 @@ export function Navbar() {
               {portfolioData.navigation.map((item, idx) => {
                 const active = isRouteActive(item.href);
                 return (
-                  <motion.div
+                  <m.div
                     key={item.href}
                     initial={prefersReducedMotion ? false : { opacity: 0, x: -16 }}
                     animate={{ opacity: 1, x: 0 }}
@@ -176,7 +200,21 @@ export function Navbar() {
                       </span>
                       <ArrowUpRight className="h-6 w-6 text-[#AE00FF]" />
                     </TransitionLink>
-                  </motion.div>
+                    {item.href === "/services" && (
+                      <div className="flex flex-wrap gap-2 pb-3 pt-1">
+                        {serviceLandingPages.map((srv) => (
+                          <TransitionLink
+                            key={srv.slug}
+                            href={`/services/${srv.slug}`}
+                            onClick={() => setMobileOpen(false)}
+                            className="inline-flex min-h-[44px] items-center rounded-full border border-[#EAE2F0] bg-[#FAF7FC] px-3.5 py-1.5 font-mono text-xs text-[#7A00B8]"
+                          >
+                            {srv.shortLabel}
+                          </TransitionLink>
+                        ))}
+                      </div>
+                    )}
+                  </m.div>
                 );
               })}
             </div>
@@ -191,21 +229,21 @@ export function Navbar() {
                   {portfolioData.personal.availability.label}
                 </span>
               </div>
-              <div className="flex flex-wrap gap-4 pt-2">
+              <div className="flex flex-wrap gap-3 pt-2">
                 {portfolioData.socials.map((social) => (
                   <a
                     key={social.name}
                     href={social.url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="font-mono text-xs uppercase tracking-wider text-[#2D3748] hover:text-[#AE00FF]"
+                    className="inline-flex min-h-[44px] min-w-[44px] items-center font-mono text-xs uppercase tracking-wider text-[#2D3748] hover:text-[#AE00FF]"
                   >
                     {social.name}
                   </a>
                 ))}
               </div>
             </div>
-          </motion.div>
+          </m.div>
         )}
       </AnimatePresence>
     </>

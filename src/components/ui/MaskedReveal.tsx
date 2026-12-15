@@ -1,8 +1,31 @@
 "use client";
 
-import React, { useRef } from "react";
-import { motion, useInView } from "framer-motion";
+import React, { useEffect, useRef, useState } from "react";
 import { useSafeReducedMotion } from "@/hooks/useSafeReducedMotion";
+
+function useInViewOnce(ref: React.RefObject<HTMLElement | null>) {
+  const [visible, setVisible] = useState(false);
+
+  useEffect(() => {
+    const node = ref.current;
+    if (!node) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) {
+          setVisible(true);
+          observer.disconnect();
+        }
+      },
+      { threshold: 0.05 }
+    );
+
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [ref]);
+
+  return visible;
+}
 
 interface MaskedLinesProps {
   lines: string[];
@@ -23,10 +46,9 @@ export function MaskedLines({
 }: MaskedLinesProps) {
   const prefersReducedMotion = useSafeReducedMotion();
   const wrapperRef = useRef<HTMLDivElement>(null);
-  const isInView = useInView(wrapperRef, { once: true, amount: 0.05 });
-  const shouldShow = immediate || isInView;
+  const inView = useInViewOnce(wrapperRef);
 
-  if (prefersReducedMotion) {
+  if (prefersReducedMotion || immediate) {
     return (
       <Component className={className}>
         {lines.map((line, i) => (
@@ -39,29 +61,21 @@ export function MaskedLines({
   }
 
   return (
-    <Component
-      ref={wrapperRef as React.Ref<never>}
-      className={className}
-    >
+    <Component ref={wrapperRef as React.Ref<never>} className={className}>
       {lines.map((line, idx) => (
         <span
           key={idx}
           className="block overflow-hidden pb-[0.12em] -mb-[0.12em]"
         >
-          <motion.span
-            initial={{ y: "100%", opacity: 0 }}
-            animate={
-              shouldShow ? { y: "0%", opacity: 1 } : { y: "100%", opacity: 0 }
-            }
-            transition={{
-              duration: 0.68,
-              delay: delayOffset + idx * 0.08,
-              ease: [0.22, 1, 0.36, 1],
+          <span
+            style={{
+              transitionDelay: `${Math.round((delayOffset + idx * 0.06) * 1000)}ms`,
+              transform: inView ? "translate3d(0, 0, 0)" : "translate3d(0, 18%, 0)",
             }}
-            className={`block ${lineClassName}`}
+            className={`block transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${lineClassName}`}
           >
             {line}
-          </motion.span>
+          </span>
         </span>
       ))}
     </Component>
@@ -79,28 +93,30 @@ export function RevealFade({
   children,
   delay = 0,
   className = "",
-  y = 18,
+  y = 12,
 }: RevealFadeProps) {
   const prefersReducedMotion = useSafeReducedMotion();
+  const ref = useRef<HTMLDivElement>(null);
+  const inView = useInViewOnce(ref);
 
   if (prefersReducedMotion) {
     return <div className={className}>{children}</div>;
   }
 
+  // Always keep opacity: 1 so SSR HTML stays 100% visible while delivering subtle GPU transform slide
   return (
-    <motion.div
-      initial={{ opacity: 0, y }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, amount: 0.05 }}
-      transition={{
-        duration: 0.56,
-        delay,
-        ease: [0.22, 1, 0.36, 1],
+    <div
+      ref={ref}
+      style={{
+        transitionDelay: `${Math.round(Math.min(delay, 0.2) * 1000)}ms`,
+        transform: inView
+          ? "translate3d(0, 0, 0)"
+          : `translate3d(0, ${Math.min(y, 12)}px, 0)`,
       }}
-      className={className}
+      className={`transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${className}`}
     >
       {children}
-    </motion.div>
+    </div>
   );
 }
 
@@ -113,7 +129,7 @@ export function ScrollHairline({
 }) {
   const prefersReducedMotion = useSafeReducedMotion();
   const trackRef = useRef<HTMLDivElement>(null);
-  const isInView = useInView(trackRef, { once: true, amount: 0.05 });
+  const inView = useInViewOnce(trackRef);
   const trackBg = tone === "dark" ? "bg-white/10" : "bg-[#EAE2F0]";
 
   if (prefersReducedMotion) {
@@ -125,11 +141,11 @@ export function ScrollHairline({
       ref={trackRef}
       className={`relative h-px w-full overflow-hidden ${trackBg} ${className}`}
     >
-      <motion.div
-        initial={{ scaleX: 0 }}
-        animate={isInView ? { scaleX: 1 } : { scaleX: 0 }}
-        transition={{ duration: 0.85, ease: [0.22, 1, 0.36, 1] }}
-        className={`h-full w-full origin-left bg-gradient-to-r ${
+      <div
+        style={{
+          transform: inView ? "scaleX(1)" : "scaleX(0)",
+        }}
+        className={`h-full w-full origin-left bg-gradient-to-r transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] ${
           tone === "dark"
             ? "from-[#AE00FF] via-[#D966FF] to-transparent"
             : "from-[#7A00B8] via-[#AE00FF]/75 to-[#EAE2F0]"

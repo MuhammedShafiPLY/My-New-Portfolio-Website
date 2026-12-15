@@ -14,6 +14,7 @@ import {
   seoKeywords,
 } from "@/lib/seo";
 import { JsonLd } from "@/components/seo/JsonLd";
+import { GoogleAnalytics } from "@/components/analytics/GoogleAnalytics";
 import { SmoothScrollProvider } from "@/components/providers/SmoothScrollProvider";
 import { TransitionProvider } from "@/components/providers/TransitionProvider";
 import { ScrollProgressBar } from "@/components/ui/ScrollProgressBar";
@@ -24,25 +25,39 @@ const plusJakarta = Plus_Jakarta_Sans({
   subsets: ["latin"],
   weight: ["700", "800"],
   variable: "--font-jakarta",
-  display: "swap",
+  display: "optional",
 });
 
 const inter = Inter({
   subsets: ["latin"],
-  weight: ["400", "500", "600"],
+  weight: ["400", "600"],
   variable: "--font-inter",
-  display: "swap",
+  display: "optional",
 });
 
 const jetbrainsMono = JetBrains_Mono({
   subsets: ["latin"],
-  weight: ["400", "500"],
+  weight: ["400"],
   variable: "--font-jetbrains-mono",
-  display: "swap",
+  display: "optional",
 });
+
+const googleSiteVerification = process.env.GOOGLE_SITE_VERIFICATION?.trim();
+const bingSiteVerification = process.env.BING_SITE_VERIFICATION?.trim();
+
+const verificationMetadata: Metadata["verification"] | undefined =
+  googleSiteVerification || bingSiteVerification
+    ? {
+        ...(googleSiteVerification ? { google: googleSiteVerification } : {}),
+        ...(bingSiteVerification
+          ? { other: { "msvalidate.01": bingSiteVerification } }
+          : {}),
+      }
+    : undefined;
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
+  ...(verificationMetadata ? { verification: verificationMetadata } : {}),
   title: {
     default: `${portfolioData.personal.name} | Full Stack Web Developer in Kerala`,
     template: `%s | ${portfolioData.personal.name}`,
@@ -115,6 +130,7 @@ export default function RootLayout({
             <Navbar />
             <main className="relative min-h-screen">{children}</main>
             <Footer />
+            <GoogleAnalytics />
           </TransitionProvider>
         </SmoothScrollProvider>
       </body>

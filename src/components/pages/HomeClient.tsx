@@ -1,14 +1,9 @@
 "use client";
 
 import React, { useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import Image from "next/image";
-import {
-  AnimatePresence,
-  motion,
-  useScroll,
-  useSpring,
-  useTransform,
-} from "framer-motion";
+import { AnimatePresence, m } from "framer-motion";
 import {
   ArrowRight,
   ArrowUpRight,
@@ -34,22 +29,36 @@ import {
   Zap,
 } from "lucide-react";
 import { portfolioData } from "@/data/portfolioData";
+import { locationLandingPages } from "@/data/locationLandingPages";
+import { serviceLandingPages } from "@/data/serviceLandingPages";
+import { trackEvent } from "@/lib/analytics";
 import { TransitionLink } from "@/components/providers/TransitionProvider";
 import { MagneticButton } from "@/components/ui/MagneticButton";
-import { KineticMarquee } from "@/components/ui/KineticMarquee";
 import {
   MaskedLines,
   RevealFade,
   ScrollHairline,
   SectionHeader,
 } from "@/components/ui/MaskedReveal";
-import { HorizontalProjectsSection } from "@/components/ui/HorizontalProjectsSection";
 import { SpotlightCard } from "@/components/ui/SpotlightCard";
-import { DarkMotionBackdrop } from "@/components/ui/MotionGraphics";
 import { ImagePlaceholder } from "@/components/ui/ImagePlaceholder";
-import { SkillsShowcase } from "@/components/ui/SkillsShowcase";
 import { AnimatedCounter } from "@/components/ui/AnimatedCounter";
 import { useSafeReducedMotion } from "@/hooks/useSafeReducedMotion";
+
+const SkillsShowcase = dynamic(() =>
+  import("@/components/ui/SkillsShowcase").then((m) => m.SkillsShowcase)
+);
+const HorizontalProjectsSection = dynamic(() =>
+  import("@/components/ui/HorizontalProjectsSection").then(
+    (m) => m.HorizontalProjectsSection
+  )
+);
+const KineticMarquee = dynamic(() =>
+  import("@/components/ui/KineticMarquee").then((m) => m.KineticMarquee)
+);
+const DarkMotionBackdrop = dynamic(() =>
+  import("@/components/ui/MotionGraphics").then((m) => m.DarkMotionBackdrop)
+);
 
 const serviceIconMap = {
   Code2,
@@ -69,8 +78,6 @@ const whyIconMap = {
 
 export function HomeClient() {
   const prefersReducedMotion = useSafeReducedMotion();
-  const heroRef = useRef<HTMLElement>(null);
-  const aboutRef = useRef<HTMLElement>(null);
 
   const [openFaqId, setOpenFaqId] = useState<string | null>(
     portfolioData.faqs[0]?.id ?? null
@@ -81,8 +88,16 @@ export function HomeClient() {
   const [contactName, setContactName] = useState("");
   const [contactEmail, setContactEmail] = useState("");
   const [contactMessage, setContactMessage] = useState("");
+  const [quickWebsite, setQuickWebsite] = useState("");
   const [isSendingQuick, setIsSendingQuick] = useState(false);
   const [quickError, setQuickError] = useState<string | null>(null);
+  const quickFormStartedRef = useRef(false);
+
+  const handleQuickFormStart = () => {
+    if (quickFormStartedRef.current) return;
+    quickFormStartedRef.current = true;
+    trackEvent("form_start", { form_id: "home_quick_form" });
+  };
   const [quickHandoff, setQuickHandoff] = useState<{
     delivered: boolean;
     whatsappUrl: string;
@@ -97,28 +112,11 @@ export function HomeClient() {
   const featuredProjects = portfolioData.projects.filter((p) => p.featured);
   const threeBlogs = portfolioData.blogs.slice(0, 3);
 
-  // Scroll-linked hero motion
-  const { scrollYProgress: heroScroll } = useScroll({
-    target: heroRef,
-    offset: ["start start", "end start"],
-  });
-  const smoothHeroScroll = useSpring(heroScroll, {
-    stiffness: 110,
-    damping: 24,
-    mass: 0.4,
-  });
-  const heroOrbY = useTransform(smoothHeroScroll, [0, 1], [0, 95]);
-  const heroRingRotate = useTransform(smoothHeroScroll, [0, 1], [0, 75]);
-  const heroContentY = useTransform(smoothHeroScroll, [0, 1], [0, 32]);
-
-  // Scroll-linked subtle parallax on About image
-  const { scrollYProgress: aboutScroll } = useScroll({
-    target: aboutRef,
-    offset: ["start end", "end start"],
-  });
-  const aboutImageY = useTransform(aboutScroll, [0, 1], [22, -22]);
-
   const handleCopyEmail = async () => {
+    trackEvent("email_click", {
+      location: "home_quick_contact",
+      method: "copy",
+    });
     try {
       await navigator.clipboard.writeText(portfolioData.personal.email);
     } catch {
@@ -156,6 +154,7 @@ export function HomeClient() {
           email: contactEmail,
           projectType: "Home Quick Inquiry",
           message: contactMessage,
+          website: quickWebsite,
           source: "home-section",
         }),
       });
@@ -163,23 +162,46 @@ export function HomeClient() {
       const payload = (await response.json()) as {
         ok?: boolean;
         delivered?: boolean;
+        mode?: string;
         whatsappUrl?: string;
         mailtoUrl?: string;
         error?: string;
       };
 
       if (!response.ok || !payload.ok) {
+        trackEvent("contact_form_error", {
+          form_id: "home_quick_form",
+          status: response.status,
+        });
         setQuickError(payload.error || "Please verify your details.");
         return;
       }
 
+      const confirmedDelivery = Boolean(payload.delivered);
+      if (confirmedDelivery) {
+        trackEvent("generate_lead", {
+          form_id: "home_quick_form",
+          project_type: "Home Quick Inquiry",
+          delivery_mode: payload.mode || "server",
+        });
+      } else {
+        trackEvent("inquiry_handoff_prepared", {
+          form_id: "home_quick_form",
+          project_type: "Home Quick Inquiry",
+        });
+      }
+
       setQuickHandoff({
-        delivered: Boolean(payload.delivered),
+        delivered: confirmedDelivery,
         whatsappUrl: payload.whatsappUrl || directWhatsappUrl,
         mailtoUrl:
           payload.mailtoUrl || `mailto:${portfolioData.personal.email}`,
       });
     } catch {
+      trackEvent("contact_form_error", {
+        form_id: "home_quick_form",
+        status: "network_error",
+      });
       setQuickError("Unable to prepare message right now. Use WhatsApp or email directly.");
     } finally {
       setIsSendingQuick(false);
@@ -197,29 +219,19 @@ export function HomeClient() {
       ===================================================================== */}
       <section
         id="home"
-        ref={heroRef}
-        className="relative flex min-h-screen items-center pb-12 pt-24 sm:pb-14 sm:pt-28"
+        className="relative flex min-h-screen items-start pb-12 pt-28 sm:pb-14 sm:pt-32 lg:items-center lg:pt-28"
       >
         <div
           aria-hidden="true"
           className="bg-arch-grid pointer-events-none absolute inset-0 [mask-image:radial-gradient(ellipse_75%_65%_at_50%_40%,#000_55%,transparent_100%)]"
         />
 
-        {/* Breathing & Scroll-Reactive Ambient Orb */}
-        <motion.div
+        {/* Composited CSS Ambient Orb (Zero Hero JS Execution) */}
+        <div
           aria-hidden="true"
-          style={prefersReducedMotion ? undefined : { y: heroOrbY }}
-          animate={
-            prefersReducedMotion
-              ? undefined
-              : {
-                  scale: [1, 1.08, 1],
-                  opacity: [0.46, 0.7, 0.46],
-                  x: [0, 14, 0],
-                }
-          }
-          transition={{ duration: 9, repeat: Infinity, ease: "easeInOut" }}
-          className="pointer-events-none absolute left-1/2 top-14 h-[380px] w-[380px] -translate-x-1/2 rounded-full blur-3xl sm:h-[520px] sm:w-[520px]"
+          className={`pointer-events-none absolute left-1/2 top-14 h-[380px] w-[380px] -translate-x-1/2 rounded-full blur-3xl sm:h-[520px] sm:w-[520px] ${
+            prefersReducedMotion ? "opacity-55" : "animate-hero-orb"
+          }`}
         >
           <div
             className="h-full w-full rounded-full"
@@ -228,14 +240,15 @@ export function HomeClient() {
                 "radial-gradient(circle, rgba(174, 0, 255, 0.20) 0%, rgba(122, 0, 184, 0.08) 48%, transparent 72%)",
             }}
           />
-        </motion.div>
+        </div>
 
-        {/* Scroll-Scrubbed Orbital Wireframe */}
-        <motion.svg
+        {/* Composited Orbital Wireframe (Desktop only, zero JS) */}
+        <svg
           aria-hidden="true"
           viewBox="0 0 320 320"
-          style={prefersReducedMotion ? undefined : { rotate: heroRingRotate }}
-          className="pointer-events-none absolute right-[6%] top-24 hidden h-60 w-60 opacity-35 lg:block"
+          className={`pointer-events-none absolute right-[6%] top-24 hidden h-60 w-60 opacity-35 lg:block ${
+            prefersReducedMotion ? "" : "animate-slow-spin"
+          }`}
         >
           <circle
             cx="160"
@@ -255,20 +268,12 @@ export function HomeClient() {
             strokeWidth="1"
           />
           <circle cx="160" cy="12" r="4" fill="#AE00FF" />
-        </motion.svg>
+        </svg>
 
-        <motion.div
-          style={prefersReducedMotion ? undefined : { y: heroContentY }}
-          className="relative z-10 mx-auto w-full max-w-6xl px-5 sm:px-8"
-        >
+        <div className="relative z-10 mx-auto w-full max-w-6xl px-5 sm:px-8">
           <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12 lg:gap-8">
             <div className="lg:col-span-6">
-              <motion.div
-                initial={prefersReducedMotion ? false : { opacity: 0, y: 12 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
-                className="mb-7 flex flex-wrap items-center gap-3"
-              >
+              <div className="mb-7 flex flex-wrap items-center gap-3">
                 <span className="inline-flex items-center gap-2 rounded-full border border-[#EAE2F0] bg-white/95 px-3.5 py-1.5 font-mono text-xs font-medium uppercase tracking-[0.16em] text-[#0A0A0A] shadow-sm backdrop-blur-sm">
                   <span className="h-1.5 w-1.5 rounded-full bg-[#AE00FF] shadow-[0_0_8px_#AE00FF]" />
                   {portfolioData.personal.name}
@@ -276,12 +281,11 @@ export function HomeClient() {
                 <span className="font-mono text-xs uppercase tracking-[0.14em] text-[#7A00B8]">
                   {portfolioData.personal.role}
                 </span>
-              </motion.div>
+              </div>
 
               <MaskedLines
                 as="h1"
                 immediate
-                delayOffset={0.06}
                 className="max-w-xl"
                 lines={[
                   "Designing & Building",
@@ -290,67 +294,29 @@ export function HomeClient() {
                 lineClassName="font-display text-[clamp(2.4rem,4.3vw,3.85rem)] font-extrabold leading-[1.05] tracking-[-0.03em] bg-gradient-to-r from-[#0A0A0A] via-[#2F1547] to-[#AE00FF] bg-clip-text text-transparent"
               />
 
-              <motion.p
-                initial={prefersReducedMotion ? false : { opacity: 0, y: 16 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{
-                  duration: 0.6,
-                  delay: 0.32,
-                  ease: [0.22, 1, 0.36, 1],
-                }}
-                className="mt-6 max-w-lg text-base leading-relaxed text-[#2D3748] sm:text-lg"
-              >
+              <p className="mt-6 max-w-lg text-base leading-relaxed text-[#2D3748] sm:text-lg">
                 {portfolioData.personal.heroSubheading}
-              </motion.p>
+              </p>
             </div>
 
-            {/* 150-degree opened laptop PNG with website mockup above the buttons */}
+            {/* 110-degree opened laptop mockup rendered immediately for optimal LCP */}
             <div className="flex flex-col items-center lg:col-span-6 lg:items-end">
-              <motion.div
-                initial={
-                  prefersReducedMotion
-                    ? false
-                    : { opacity: 0, y: 20, scale: 0.96 }
-                }
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                transition={{
-                  duration: 0.7,
-                  delay: 0.2,
-                  ease: [0.22, 1, 0.36, 1],
-                }}
-                className="relative mb-6 w-full max-w-[490px]"
-              >
-                <motion.div
-                  animate={
-                    prefersReducedMotion ? undefined : { y: [0, -6, 0] }
-                  }
-                  transition={{
-                    duration: 5.5,
-                    repeat: Infinity,
-                    ease: "easeInOut",
-                  }}
-                >
+              <div className="relative mb-6 w-full max-w-[490px]">
+                <div className="animate-hero-float">
                   <Image
-                    src="/images/hero-laptop.png"
+                    src="/images/hero-laptop.webp"
                     alt="Portfolio website mockup displayed on a 110-degree opened laptop"
                     width={916}
                     height={663}
                     priority
+                    fetchPriority="high"
+                    sizes="(max-width: 640px) 88vw, (max-width: 1024px) 490px, 490px"
                     className="h-auto w-full select-none object-contain drop-shadow-[0_22px_26px_rgba(10,10,10,0.18)]"
                   />
-                </motion.div>
-              </motion.div>
+                </div>
+              </div>
 
-              <motion.div
-                initial={prefersReducedMotion ? false : { opacity: 0, y: 16 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{
-                  duration: 0.6,
-                  delay: 0.4,
-                  ease: [0.22, 1, 0.36, 1],
-                }}
-                className="flex flex-wrap items-center justify-center gap-4 lg:justify-end"
-              >
+              <div className="flex flex-wrap items-center justify-center gap-4 lg:justify-end">
                 <MagneticButton
                   href="#projects"
                   onClick={(e) => {
@@ -366,6 +332,10 @@ export function HomeClient() {
                   href="#get-in-touch"
                   onClick={(e) => {
                     e.preventDefault();
+                    trackEvent("consultation_click", {
+                      cta_label: "hero_get_in_touch",
+                      location: "home_hero",
+                    });
                     scrollToSection("get-in-touch");
                   }}
                   variant="secondary"
@@ -374,10 +344,10 @@ export function HomeClient() {
                   <span>Get in Touch</span>
                   <ArrowUpRight className="h-4 w-4 text-[#AE00FF]" />
                 </MagneticButton>
-              </motion.div>
+              </div>
             </div>
           </div>
-        </motion.div>
+        </div>
       </section>
 
       {/* =====================================================================
@@ -385,7 +355,6 @@ export function HomeClient() {
       ===================================================================== */}
       <section
         id="about"
-        ref={aboutRef}
         className="border-t border-[#EAE2F0] bg-[#FAF7FC]/65 py-12 sm:py-16"
       >
         <div className="mx-auto grid max-w-6xl grid-cols-1 items-center gap-8 px-5 sm:px-8 lg:grid-cols-12 lg:gap-12">
@@ -432,10 +401,7 @@ export function HomeClient() {
           </div>
 
           <div className="lg:col-span-5">
-            <motion.div
-              style={prefersReducedMotion ? undefined : { y: aboutImageY }}
-              className="relative mx-auto max-w-[340px]"
-            >
+            <div className="relative mx-auto max-w-[340px]">
               <div
                 aria-hidden="true"
                 className="pointer-events-none absolute inset-4 rounded-full opacity-55 blur-3xl"
@@ -447,9 +413,11 @@ export function HomeClient() {
               {portfolioData.personal.portrait.imageUrl ? (
                 <Image
                   src={portfolioData.personal.portrait.imageUrl}
-                  alt={portfolioData.personal.name}
-                  width={1086}
-                  height={1448}
+                  alt={`${portfolioData.personal.name} — Full Stack Web Developer and Trainer in Kerala`}
+                  width={720}
+                  height={960}
+                  loading="lazy"
+                  sizes="(max-width: 1024px) 85vw, 340px"
                   className="relative z-10 h-auto w-full select-none object-contain drop-shadow-[0_22px_28px_rgba(10,10,10,0.22)] transition-transform duration-500 ease-out hover:scale-[1.02]"
                 />
               ) : (
@@ -462,7 +430,7 @@ export function HomeClient() {
                   className="relative z-10 bg-white shadow-sm"
                 />
               )}
-            </motion.div>
+            </div>
           </div>
         </div>
       </section>
@@ -515,7 +483,17 @@ export function HomeClient() {
           title="Focused craft from concept to launch."
           description="Core web development, WordPress, and UI/UX implementation services tailored for modern brands."
           rightSlot={
-            <MagneticButton href="/services" variant="secondary" size="md">
+            <MagneticButton
+              href="/services"
+              variant="secondary"
+              size="md"
+              onClick={() =>
+                trackEvent("service_enquiry", {
+                  service_id: "all",
+                  location: "home_services_header",
+                })
+              }
+            >
               <span>Explore All Services</span>
               <ArrowUpRight className="h-4 w-4 text-[#AE00FF]" />
             </MagneticButton>
@@ -525,10 +503,22 @@ export function HomeClient() {
         <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
           {portfolioData.services.slice(0, 3).map((service, idx) => {
             const Icon = serviceIconMap[service.iconName];
+            const serviceHref =
+              service.id === "service-01"
+                ? "/services/full-stack-development"
+                : service.id === "service-02"
+                  ? "/services/wordpress-development"
+                  : `/services#${service.id}`;
             return (
               <RevealFade key={service.id} delay={idx * 0.08}>
                 <TransitionLink
-                  href={`/services#${service.id}`}
+                  href={serviceHref}
+                  onClick={() =>
+                    trackEvent("service_enquiry", {
+                      service_id: service.id,
+                      location: "home_services_card",
+                    })
+                  }
                   className="group relative flex h-full flex-col justify-between overflow-hidden rounded-2xl border border-[#1E1B29] bg-[#0B0B10] p-6 text-white shadow-[0_18px_40px_-22px_rgba(7,6,11,0.55)] transition-all duration-300 hover:-translate-y-1 hover:border-[#AE00FF]/45 sm:p-7"
                 >
                   {/* Soft ambient glow blob on hover */}
@@ -574,6 +564,48 @@ export function HomeClient() {
             );
           })}
         </div>
+
+        <div className="mt-5 flex flex-wrap items-center gap-2">
+          <span className="font-mono text-[11px] uppercase tracking-wider text-[#7A00B8]">
+            Specialist Guides:
+          </span>
+          {serviceLandingPages.map((landing) => (
+            <TransitionLink
+              key={landing.slug}
+              href={`/services/${landing.slug}`}
+              onClick={() =>
+                trackEvent("service_enquiry", {
+                  service_id: landing.slug,
+                  location: "home_specialist_pills",
+                })
+              }
+              className="inline-flex min-h-[44px] items-center rounded-full border border-[#EAE2F0] bg-[#FAF7FC] px-3.5 py-1.5 font-mono text-xs text-[#2D3748] transition-colors hover:border-[#AE00FF]/45 hover:bg-white hover:text-[#7A00B8]"
+            >
+              {landing.shortLabel}
+            </TransitionLink>
+          ))}
+        </div>
+
+        <div className="mt-3 flex flex-wrap items-center gap-2.5">
+          <span className="font-mono text-[11px] uppercase tracking-[0.16em] text-[#2D3748]/75">
+            Kerala Locations:
+          </span>
+          {locationLandingPages.map((loc) => (
+            <TransitionLink
+              key={loc.slug}
+              href={`/locations/${loc.slug}`}
+              className="inline-flex min-h-[44px] items-center rounded-full border border-[#EAE2F0] bg-[#FFFFFF] px-3.5 py-1.5 font-mono text-xs text-[#2D3748] transition-colors hover:border-[#AE00FF]/45 hover:text-[#7A00B8]"
+            >
+              {loc.locationName}
+            </TransitionLink>
+          ))}
+          <TransitionLink
+            href="/locations"
+            className="inline-flex min-h-[44px] items-center rounded-full border border-[#DFD2EE] bg-[#FAF7FC] px-3.5 py-1.5 font-mono text-xs font-medium text-[#7A00B8] transition-colors hover:border-[#AE00FF]"
+          >
+            All Kerala Areas
+          </TransitionLink>
+        </div>
       </section>
 
       {/* =====================================================================
@@ -595,11 +627,7 @@ export function HomeClient() {
               const Icon = whyIconMap[item.iconName];
               return (
                 <RevealFade key={item.id} delay={idx * 0.06}>
-                  <motion.div
-                    whileHover={prefersReducedMotion ? undefined : { y: -4 }}
-                    transition={{ duration: 0.25 }}
-                    className="h-full rounded-2xl border border-[#EAE2F0] bg-white p-6 transition-all duration-300 hover:border-[#AE00FF]/40 hover:shadow-[0_18px_38px_-18px_rgba(174,0,255,0.2)]"
-                  >
+                  <div className="h-full rounded-2xl border border-[#EAE2F0] bg-white p-6 transition-all duration-300 hover:-translate-y-1 hover:border-[#AE00FF]/40 hover:shadow-[0_18px_38px_-18px_rgba(174,0,255,0.2)]">
                     <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#AE00FF]/10 text-[#AE00FF]">
                       <Icon className="h-5 w-5" strokeWidth={1.75} />
                     </div>
@@ -609,7 +637,7 @@ export function HomeClient() {
                     <p className="mt-2 text-sm leading-relaxed text-[#2D3748]">
                       {item.description}
                     </p>
-                  </motion.div>
+                  </div>
                 </RevealFade>
               );
             })}
@@ -657,7 +685,17 @@ export function HomeClient() {
           title="Three quick reads on design & code."
           description="Short notes on motion choreography, UI structure, and front-end craft."
           rightSlot={
-            <MagneticButton href="/blog" variant="secondary" size="md">
+            <MagneticButton
+              href="/blog"
+              variant="secondary"
+              size="md"
+              onClick={() =>
+                trackEvent("blog_cta_click", {
+                  post_slug: "all",
+                  location: "home_blogs_header",
+                })
+              }
+            >
               <span>View All Articles</span>
               <ArrowUpRight className="h-4 w-4 text-[#AE00FF]" />
             </MagneticButton>
@@ -700,7 +738,13 @@ export function HomeClient() {
                     <TransitionLink
                       href={`/blog/${post.slug}`}
                       aria-label={`Read article: ${post.title}`}
-                      className="inline-flex items-center gap-1 rounded-md font-medium text-[#7A00B8] after:absolute after:inset-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#AE00FF] focus-visible:ring-offset-2"
+                      onClick={() =>
+                        trackEvent("blog_cta_click", {
+                          post_slug: post.slug,
+                          location: "home_blog_card",
+                        })
+                      }
+                      className="inline-flex min-h-[44px] items-center gap-1 rounded-md font-medium text-[#7A00B8] after:absolute after:inset-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#AE00FF] focus-visible:ring-offset-2"
                     >
                       <span>Read Article</span>
                       <ArrowUpRight
@@ -748,7 +792,7 @@ export function HomeClient() {
                         <span className="font-display text-base font-bold tracking-tight text-[#0A0A0A] sm:text-lg">
                           {item.question}
                         </span>
-                        <motion.span
+                        <m.span
                           aria-hidden="true"
                           animate={{ rotate: isOpen ? 180 : 0 }}
                           transition={{ duration: 0.25 }}
@@ -759,13 +803,13 @@ export function HomeClient() {
                           }`}
                         >
                           <ChevronDown className="h-4 w-4" />
-                        </motion.span>
+                        </m.span>
                       </button>
                     </h3>
 
                     <AnimatePresence initial={false}>
                       {isOpen && (
-                        <motion.div
+                        <m.div
                           id={`faq-panel-${item.id}`}
                           role="region"
                           aria-labelledby={`faq-trigger-${item.id}`}
@@ -793,7 +837,7 @@ export function HomeClient() {
                           <p className="px-6 pb-5 text-sm leading-relaxed text-[#2D3748] sm:text-base">
                             {item.answer}
                           </p>
-                        </motion.div>
+                        </m.div>
                       )}
                     </AnimatePresence>
                   </div>
@@ -904,7 +948,7 @@ export function HomeClient() {
                     type="button"
                     suppressHydrationWarning
                     onClick={handleCopyEmail}
-                    className="inline-flex items-center gap-2.5 rounded-full border border-[#EAE2F0] bg-[#FAF7FC] px-4 py-2.5 font-mono text-xs text-[#0A0A0A] transition-all hover:border-[#AE00FF]/50 hover:bg-white"
+                    className="inline-flex min-h-[44px] items-center gap-2.5 rounded-full border border-[#EAE2F0] bg-[#FAF7FC] px-4 py-2.5 font-mono text-xs text-[#0A0A0A] transition-all hover:border-[#AE00FF]/50 hover:bg-white"
                   >
                     <Mail className="h-3.5 w-3.5 text-[#AE00FF]" />
                     <span>{portfolioData.personal.email}</span>
@@ -916,7 +960,12 @@ export function HomeClient() {
                   </button>
                   <a
                     href={`tel:${portfolioData.personal.phone.replace(/\s+/g, "")}`}
-                    className="inline-flex items-center gap-2 rounded-full border border-[#EAE2F0] bg-[#FAF7FC] px-4 py-2.5 font-mono text-xs text-[#0A0A0A] transition-all hover:border-[#AE00FF]/50 hover:bg-white"
+                    onClick={() =>
+                      trackEvent("phone_click", {
+                        location: "home_quick_contact",
+                      })
+                    }
+                    className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-[#EAE2F0] bg-[#FAF7FC] px-4 py-2.5 font-mono text-xs text-[#0A0A0A] transition-all hover:border-[#AE00FF]/50 hover:bg-white"
                   >
                     <Phone className="h-3.5 w-3.5 text-[#AE00FF]" />
                     <span>{portfolioData.personal.phone}</span>
@@ -925,7 +974,13 @@ export function HomeClient() {
                     href={directWhatsappUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-2 rounded-full border border-[#AE00FF]/35 bg-[#FAF7FC] px-4 py-2.5 font-mono text-xs text-[#7A00B8] transition-all hover:border-[#AE00FF] hover:bg-white"
+                    onClick={() =>
+                      trackEvent("whatsapp_click", {
+                        location: "home_quick_contact",
+                        intent: "consultation",
+                      })
+                    }
+                    className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-[#AE00FF]/35 bg-[#FAF7FC] px-4 py-2.5 font-mono text-xs text-[#7A00B8] transition-all hover:border-[#AE00FF] hover:bg-white"
                   >
                     <ArrowUpRight className="h-3.5 w-3.5 text-[#AE00FF]" aria-hidden="true" />
                     <span>WhatsApp</span>
@@ -942,7 +997,7 @@ export function HomeClient() {
             <RevealFade delay={0.12} y={16}>
               <div className="rounded-2xl border border-[#EAE2F0] bg-[#FAF7FC]/75 p-6 sm:p-8">
                 {quickHandoff ? (
-                  <motion.div
+                  <m.div
                     initial={prefersReducedMotion ? false : { opacity: 0, y: 10 }}
                     animate={{ opacity: 1, y: 0 }}
                     className="py-6 text-center"
@@ -976,6 +1031,12 @@ export function HomeClient() {
                         href={quickHandoff.whatsappUrl}
                         target="_blank"
                         rel="noopener noreferrer"
+                        onClick={() =>
+                          trackEvent("whatsapp_click", {
+                            location: "home_quick_handoff",
+                            intent: "form_handoff",
+                          })
+                        }
                         className="inline-flex items-center gap-2 rounded-full bg-[#AE00FF] px-4 py-2.5 font-mono text-xs font-medium text-white shadow-[0_8px_20px_-6px_rgba(174,0,255,0.5)]"
                       >
                         <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -983,6 +1044,12 @@ export function HomeClient() {
                       </a>
                       <a
                         href={quickHandoff.mailtoUrl}
+                        onClick={() =>
+                          trackEvent("email_click", {
+                            location: "home_quick_handoff",
+                            method: "mailto",
+                          })
+                        }
                         className="inline-flex items-center gap-2 rounded-full border border-[#EAE2F0] bg-white px-4 py-2.5 font-mono text-xs font-medium text-[#0A0A0A] hover:border-[#AE00FF]"
                       >
                         <Mail className="h-3.5 w-3.5 text-[#AE00FF]" aria-hidden="true" />
@@ -1002,9 +1069,19 @@ export function HomeClient() {
                     >
                       Edit or start new message
                     </button>
-                  </motion.div>
+                  </m.div>
                 ) : (
                   <form onSubmit={handleQuickSubmit} className="space-y-4">
+                    <input
+                      type="text"
+                      name="website"
+                      tabIndex={-1}
+                      autoComplete="off"
+                      aria-hidden="true"
+                      value={quickWebsite}
+                      onChange={(e) => setQuickWebsite(e.target.value)}
+                      className="sr-only"
+                    />
                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                       <div>
                         <label
@@ -1019,9 +1096,13 @@ export function HomeClient() {
                           required
                           suppressHydrationWarning
                           value={contactName}
-                          onChange={(e) => setContactName(e.target.value)}
+                          onFocus={handleQuickFormStart}
+                          onChange={(e) => {
+                            handleQuickFormStart();
+                            setContactName(e.target.value);
+                          }}
                           placeholder="Your name"
-                          className="w-full rounded-xl border border-[#EAE2F0] bg-white px-4 py-2.5 text-sm text-[#0A0A0A] outline-none transition-colors focus:border-[#AE00FF]"
+                          className="min-h-[44px] w-full rounded-xl border border-[#EAE2F0] bg-white px-4 py-3 text-sm text-[#0A0A0A] outline-none transition-colors focus:border-[#AE00FF]"
                         />
                       </div>
                       <div>
@@ -1037,9 +1118,13 @@ export function HomeClient() {
                           required
                           suppressHydrationWarning
                           value={contactEmail}
-                          onChange={(e) => setContactEmail(e.target.value)}
+                          onFocus={handleQuickFormStart}
+                          onChange={(e) => {
+                            handleQuickFormStart();
+                            setContactEmail(e.target.value);
+                          }}
                           placeholder="you@example.com"
-                          className="w-full rounded-xl border border-[#EAE2F0] bg-white px-4 py-2.5 text-sm text-[#0A0A0A] outline-none transition-colors focus:border-[#AE00FF]"
+                          className="min-h-[44px] w-full rounded-xl border border-[#EAE2F0] bg-white px-4 py-3 text-sm text-[#0A0A0A] outline-none transition-colors focus:border-[#AE00FF]"
                         />
                       </div>
                     </div>
@@ -1082,7 +1167,13 @@ export function HomeClient() {
                       </MagneticButton>
                       <TransitionLink
                         href="/contact"
-                        className="font-mono text-xs text-[#7A00B8] hover:text-[#AE00FF]"
+                        onClick={() =>
+                          trackEvent("consultation_click", {
+                            cta_label: "home_full_contact_link",
+                            location: "home_quick_form",
+                          })
+                        }
+                        className="inline-flex min-h-[44px] items-center px-1 font-mono text-xs text-[#7A00B8] hover:text-[#AE00FF]"
                       >
                         Full Contact Page →
                       </TransitionLink>

@@ -30,13 +30,19 @@ export function HorizontalProjectsSection({
   const [sectionHeight, setSectionHeight] = useState<number | null>(null);
 
   useEffect(() => {
+    let rafId = 0;
+
     const measure = () => {
-      if (!trackRef.current || !viewportRef.current) return;
-      const trackWidth = trackRef.current.scrollWidth;
-      const viewportWidth = viewportRef.current.clientWidth;
-      const shift = Math.max(0, trackWidth - viewportWidth);
-      setMaxShift(shift);
-      setSectionHeight(window.innerHeight + shift);
+      if (rafId) cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(() => {
+        if (!trackRef.current || !viewportRef.current) return;
+        const trackWidth = trackRef.current.scrollWidth;
+        const viewportWidth = viewportRef.current.clientWidth;
+        const shift = Math.max(0, trackWidth - viewportWidth);
+        const nextHeight = window.innerHeight + shift;
+        setMaxShift((prev) => (prev === shift ? prev : shift));
+        setSectionHeight((prev) => (prev === nextHeight ? prev : nextHeight));
+      });
     };
 
     measure();
@@ -44,9 +50,10 @@ export function HorizontalProjectsSection({
     const ro = new ResizeObserver(measure);
     if (trackRef.current) ro.observe(trackRef.current);
     if (viewportRef.current) ro.observe(viewportRef.current);
-    window.addEventListener("resize", measure);
+    window.addEventListener("resize", measure, { passive: true });
 
     return () => {
+      if (rafId) cancelAnimationFrame(rafId);
       ro.disconnect();
       window.removeEventListener("resize", measure);
     };
@@ -75,7 +82,7 @@ export function HorizontalProjectsSection({
           rightSlot={
             <TransitionLink
               href="/work"
-              className="group inline-flex items-center gap-2 rounded-full border border-[#EAE2F0] bg-[#FAF7FC] px-5 py-2.5 font-mono text-xs uppercase tracking-wider text-[#7A00B8] transition-all duration-300 hover:border-[#AE00FF]/50 hover:bg-white hover:shadow-[0_0_22px_rgba(174,0,255,0.22)]"
+              className="group inline-flex min-h-[44px] items-center gap-2 rounded-full border border-[#EAE2F0] bg-[#FAF7FC] px-5 py-3 font-mono text-xs uppercase tracking-wider text-[#7A00B8] transition-all duration-300 hover:border-[#AE00FF]/50 hover:bg-white hover:shadow-[0_0_22px_rgba(174,0,255,0.22)]"
             >
               <span>View All Projects</span>
               <ArrowUpRight className="h-3.5 w-3.5 transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
@@ -122,7 +129,7 @@ export function HorizontalProjectsSection({
           </div>
           <TransitionLink
             href="/work"
-            className="group inline-flex shrink-0 items-center gap-2 self-start rounded-full border border-[#EAE2F0] bg-[#FAF7FC] px-5 py-2.5 font-mono text-xs uppercase tracking-wider text-[#7A00B8] transition-all duration-300 hover:border-[#AE00FF]/50 hover:bg-white hover:shadow-[0_0_22px_rgba(174,0,255,0.22)] sm:self-auto"
+            className="group inline-flex min-h-[44px] shrink-0 items-center gap-2 self-start rounded-full border border-[#EAE2F0] bg-[#FAF7FC] px-5 py-3 font-mono text-xs uppercase tracking-wider text-[#7A00B8] transition-all duration-300 hover:border-[#AE00FF]/50 hover:bg-white hover:shadow-[0_0_22px_rgba(174,0,255,0.22)] sm:self-auto"
           >
             <span>View All Projects</span>
             <ArrowUpRight className="h-3.5 w-3.5 transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />

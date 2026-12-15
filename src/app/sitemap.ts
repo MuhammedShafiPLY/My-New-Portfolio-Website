@@ -1,5 +1,7 @@
 import type { MetadataRoute } from "next";
 import { portfolioData } from "@/data/portfolioData";
+import { locationLandingPages } from "@/data/locationLandingPages";
+import { serviceLandingPages } from "@/data/serviceLandingPages";
 import { SITE_URL } from "@/lib/seo";
 
 export default function sitemap(): MetadataRoute.Sitemap {
@@ -37,6 +39,12 @@ export default function sitemap(): MetadataRoute.Sitemap {
       priority: 0.8,
     },
     {
+      url: `${SITE_URL}/locations`,
+      lastModified,
+      changeFrequency: "weekly",
+      priority: 0.85,
+    },
+    {
       url: `${SITE_URL}/contact`,
       lastModified,
       changeFrequency: "monthly",
@@ -60,5 +68,28 @@ export default function sitemap(): MetadataRoute.Sitemap {
     priority: 0.75,
   }));
 
-  return [...staticRoutes, ...projectRoutes, ...blogRoutes];
+  const serviceLandingRoutes: MetadataRoute.Sitemap = serviceLandingPages.map(
+    (service) => ({
+      url: `${SITE_URL}/services/${service.slug}`,
+      lastModified,
+      changeFrequency: "weekly",
+      priority: 0.9,
+    })
+  );
+
+  const locationLandingRoutes: MetadataRoute.Sitemap =
+    locationLandingPages.map((location) => ({
+      url: `${SITE_URL}/locations/${location.slug}`,
+      lastModified,
+      changeFrequency: "weekly",
+      priority: 0.9,
+    }));
+
+  return [
+    ...staticRoutes,
+    ...serviceLandingRoutes,
+    ...locationLandingRoutes,
+    ...projectRoutes,
+    ...blogRoutes,
+  ];
 }

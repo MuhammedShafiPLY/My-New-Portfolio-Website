@@ -3,6 +3,11 @@ import {
   type BlogPostItem,
   type ProjectItem,
 } from "@/data/portfolioData";
+import {
+  locationLandingPages,
+  type LocationLandingPageData,
+} from "@/data/locationLandingPages";
+import type { ServiceLandingPageData } from "@/data/serviceLandingPages";
 import { SITE_NAME, SITE_URL, absoluteUrl } from "./config";
 
 export type JsonLdValue = Record<string, unknown>;
@@ -379,12 +384,91 @@ export function buildBlogPostSchema(post: BlogPostItem): JsonLdValue {
   const url = absoluteUrl(`/blog/${post.slug}`);
   const wordCount = [
     post.excerpt,
-    ...post.sections.flatMap((s) => [s.heading, ...s.paragraphs]),
+    post.directAnswer?.heading ?? "",
+    post.directAnswer?.answer ?? "",
+    ...post.sections.flatMap((s) => [
+      s.heading,
+      ...s.paragraphs,
+      ...(s.bullets ?? []),
+      ...(s.subsections ?? []).flatMap((sub) => [sub.heading, ...sub.paragraphs]),
+    ]),
     ...post.keyTakeaways,
+    ...(post.faqs ?? []).flatMap((f) => [f.question, f.answer]),
   ]
     .join(" ")
     .trim()
     .split(/\s+/).length;
+
+  const description = post.metaDescription ?? post.excerpt;
+  const imageUrl = absoluteUrl(post.featuredImage?.url ?? "/images/hero-laptop.webp");
+  const dateModified = post.modifiedAt ?? post.publishedAt;
+
+  const graph: JsonLdValue[] = [
+    {
+      "@type": "WebPage",
+      "@id": `${url}#webpage`,
+      url,
+      name: post.seoTitle ?? `${post.title} | Muhammed Shafi`,
+      description,
+      inLanguage: "en-IN",
+      isPartOf: { "@id": SCHEMA_IDS.website },
+      mainEntity: { "@id": `${url}#article` },
+    },
+    {
+      "@type": "BlogPosting",
+      "@id": `${url}#article`,
+      headline: post.title,
+      description,
+      url,
+      mainEntityOfPage: { "@id": `${url}#webpage` },
+      image: imageUrl,
+      articleSection: post.category,
+      keywords: (
+        post.secondaryKeywords
+          ? [post.primaryKeyword, ...post.secondaryKeywords, ...post.tags]
+          : post.tags
+      )
+        .filter(Boolean)
+        .join(", "),
+      wordCount,
+      datePublished: post.publishedAt,
+      dateModified,
+      inLanguage: "en-IN",
+      author: { "@id": SCHEMA_IDS.person },
+      publisher: { "@id": SCHEMA_IDS.person },
+    },
+    buildBreadcrumbSchema([
+      { name: "Home", path: "/" },
+      { name: "Blog", path: "/blog" },
+      { name: post.title, path: `/blog/${post.slug}` },
+    ]),
+  ];
+
+  if (post.faqs && post.faqs.length > 0) {
+    graph.push({
+      "@type": "FAQPage",
+      "@id": `${url}#faq`,
+      mainEntity: post.faqs.map((faq) => ({
+        "@type": "Question",
+        name: faq.question,
+        acceptedAnswer: {
+          "@type": "Answer",
+          text: faq.answer,
+        },
+      })),
+    });
+  }
+
+  return {
+    "@context": "https://schema.org",
+    "@graph": graph,
+  };
+}
+
+export function buildServiceLandingSchema(
+  landing: ServiceLandingPageData
+): JsonLdValue {
+  const url = absoluteUrl(`/services/${landing.slug}`);
 
   return {
     "@context": "https://schema.org",
@@ -393,33 +477,155 @@ export function buildBlogPostSchema(post: BlogPostItem): JsonLdValue {
         "@type": "WebPage",
         "@id": `${url}#webpage`,
         url,
-        name: `${post.title} | Muhammed Shafi`,
-        description: post.excerpt,
+        name: landing.seoTitle,
+        description: landing.metaDescription,
         inLanguage: "en-IN",
         isPartOf: { "@id": SCHEMA_IDS.website },
-        mainEntity: { "@id": `${url}#article` },
+        about: { "@id": `${url}#service` },
+        mainEntity: { "@id": `${url}#service` },
       },
       {
-        "@type": "BlogPosting",
-        "@id": `${url}#article`,
-        headline: post.title,
-        description: post.excerpt,
+        "@type": "Service",
+        "@id": `${url}#service`,
+        name: landing.shortLabel,
+        alternateName: landing.primaryKeyword,
+        serviceType: landing.technologies.join(", "),
+        description: landing.metaDescription,
         url,
-        mainEntityOfPage: { "@id": `${url}#webpage` },
-        image: absoluteUrl("/images/hero-laptop.png"),
-        articleSection: post.category,
-        keywords: post.tags.join(", "),
-        wordCount,
-        datePublished: post.publishedAt,
-        dateModified: post.publishedAt,
-        inLanguage: "en-IN",
-        author: { "@id": SCHEMA_IDS.person },
-        publisher: { "@id": SCHEMA_IDS.person },
+        provider: { "@id": SCHEMA_IDS.person },
+        areaServed: SERVICE_AREAS,
+        hasOfferCatalog: {
+          "@type": "OfferCatalog",
+          name: `${landing.shortLabel} Offerings`,
+          itemListElement: landing.offerings.map((offering) => ({
+            "@type": "Offer",
+            itemOffered: {
+              "@type": "Service",
+              name: offering.title,
+              description: offering.description,
+            },
+          })),
+        },
+      },
+      {
+        "@type": "FAQPage",
+        "@id": `${url}#faq`,
+        mainEntity: landing.faqs.map((faq) => ({
+          "@type": "Question",
+          name: faq.question,
+          acceptedAnswer: {
+            "@type": "Answer",
+            text: faq.answer,
+          },
+        })),
       },
       buildBreadcrumbSchema([
         { name: "Home", path: "/" },
-        { name: "Blog", path: "/blog" },
-        { name: post.title, path: `/blog/${post.slug}` },
+        { name: "Services", path: "/services" },
+        { name: landing.shortLabel, path: `/services/${landing.slug}` },
+      ]),
+    ],
+  };
+}
+
+export function buildLocationDirectorySchema(): JsonLdValue {
+  const url = absoluteUrl("/locations");
+
+  return {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "CollectionPage",
+        "@id": `${url}#webpage`,
+        url,
+        name: "Service Areas Across Kerala | Muhammed Shafi",
+        description:
+          "Verified local web development service coverage from Pattambi studio base to Malappuram, Perinthalmanna, Palakkad, Kerala, India, and remote clients worldwide.",
+        inLanguage: "en-IN",
+        isPartOf: { "@id": SCHEMA_IDS.website },
+        about: { "@id": SCHEMA_IDS.professionalService },
+        mainEntity: {
+          "@type": "ItemList",
+          numberOfItems: locationLandingPages.length,
+          itemListElement: locationLandingPages.map((loc, idx) => ({
+            "@type": "ListItem",
+            position: idx + 1,
+            url: absoluteUrl(`/locations/${loc.slug}`),
+            name: loc.h1,
+          })),
+        },
+      },
+      buildBreadcrumbSchema([
+        { name: "Home", path: "/" },
+        { name: "Locations", path: "/locations" },
+      ]),
+    ],
+  };
+}
+
+export function buildLocationLandingSchema(
+  location: LocationLandingPageData
+): JsonLdValue {
+  const url = absoluteUrl(`/locations/${location.slug}`);
+
+  return {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "WebPage",
+        "@id": `${url}#webpage`,
+        url,
+        name: location.seoTitle,
+        description: location.metaDescription,
+        inLanguage: "en-IN",
+        isPartOf: { "@id": SCHEMA_IDS.website },
+        about: { "@id": `${url}#service` },
+        mainEntity: { "@id": `${url}#service` },
+      },
+      {
+        "@type": "Service",
+        "@id": `${url}#service`,
+        name: `Web Development Services in ${location.locationName}`,
+        alternateName: location.primaryKeyword,
+        serviceType: "Full Stack Web Development, WordPress, WooCommerce & Next.js",
+        description: location.metaDescription,
+        url,
+        provider: { "@id": SCHEMA_IDS.person },
+        brand: { "@id": SCHEMA_IDS.professionalService },
+        areaServed: location.areaServedEntities.map((area) => ({
+          "@type": area.type,
+          name: area.name,
+        })),
+        hasOfferCatalog: {
+          "@type": "OfferCatalog",
+          name: `${location.locationName} Web Development Offerings`,
+          itemListElement: location.availableServices.map((item) => ({
+            "@type": "Offer",
+            itemOffered: {
+              "@type": "Service",
+              name: item.title,
+              description: item.summary,
+              url: absoluteUrl(`/services/${item.serviceSlug}`),
+            },
+          })),
+        },
+      },
+      {
+        "@type": "FAQPage",
+        "@id": `${url}#faq`,
+        mainEntity: location.faqs.map((faq) => ({
+          "@type": "Question",
+          name: faq.question,
+          acceptedAnswer: {
+            "@type": "Answer",
+            text: faq.answer,
+          },
+        })),
+      },
+      buildBreadcrumbSchema([
+        { name: "Home", path: "/" },
+        { name: "Locations", path: "/locations" },
+        { name: location.shortLabel, path: `/locations/${location.slug}` },
       ]),
     ],
   };

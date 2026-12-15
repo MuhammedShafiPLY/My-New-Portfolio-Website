@@ -110,6 +110,77 @@ export function getRelatedProjectsForService(
   return featuredFirst.slice(0, 3);
 }
 
+export function getSpecialistServiceLinksForProject(project: ProjectItem): {
+  slug: string;
+  label: string;
+}[] {
+  const stackText = [
+    project.category,
+    project.role,
+    ...project.tags,
+    ...project.techStack,
+  ]
+    .join(" ")
+    .toLowerCase();
+
+  const links: { slug: string; label: string }[] = [];
+
+  if (stackText.includes("woocommerce") || project.category === "E-Commerce") {
+    links.push({
+      slug: "ecommerce-development",
+      label: "eCommerce Development",
+    });
+  }
+  if (stackText.includes("wordpress") || stackText.includes("elementor")) {
+    links.push({
+      slug: "wordpress-development",
+      label: "WordPress Development",
+    });
+  }
+  if (
+    stackText.includes("react") ||
+    stackText.includes("next") ||
+    stackText.includes("vite") ||
+    stackText.includes("framer")
+  ) {
+    links.push({
+      slug: "nextjs-development",
+      label: "Next.js & React Development",
+    });
+  }
+  if (
+    stackText.includes("full stack") ||
+    stackText.includes("api") ||
+    stackText.includes("node") ||
+    stackText.includes("whatsapp")
+  ) {
+    links.push({
+      slug: "full-stack-development",
+      label: "Full Stack & MERN Development",
+    });
+  }
+  if (stackText.includes("seo") || stackText.includes("speed")) {
+    links.push({
+      slug: "seo",
+      label: "Technical SEO & Performance",
+    });
+  }
+  if (
+    stackText.includes("crm") ||
+    stackText.includes("automation") ||
+    stackText.includes("dashboard")
+  ) {
+    links.push({
+      slug: "software-development",
+      label: "Custom Software & CRM",
+    });
+  }
+
+  return links.length > 0
+    ? links.slice(0, 3)
+    : [{ slug: "wordpress-development", label: "WordPress Development" }];
+}
+
 export function getProjectCaseStudyDetails(
   project: ProjectItem
 ): DerivedCaseStudyDetails {
@@ -121,16 +192,18 @@ export function getProjectCaseStudyDetails(
 
   const featuresImplemented = Array.from(
     new Set([
+      `${project.role}: ${project.caseStudy.solution}`,
       ...techFeatures,
       `Responsive multi-device layout tested across mobile, tablet, and desktop viewports for ${project.client}.`,
-      `Clear ${project.category.toLowerCase()} information hierarchy guiding visitors directly toward client inquiries or live actions.`,
+      `Clear ${project.category.toLowerCase()} information hierarchy built for ${project.tags.join(" & ")} audience expectations.`,
     ])
-  ).slice(0, 5);
+  ).slice(0, 6);
 
   const developmentProcess = [
-    `Discovery & Scope: Mapped ${project.client} business goals, target audience expectations, and required ${project.tags.join(", ").toLowerCase()} sections.`,
-    `UI & Architecture: Structured typography, color discipline, and reusable ${project.techStack.join(" + ")} templates.`,
-    `Build, QA & Launch: Implemented responsive components, verified mobile navigation and links, and deployed to production.`,
+    `Discovery & Business Objective (${project.client}): ${project.summary}`,
+    `Challenge Addressed: ${project.caseStudy.challenge}`,
+    `UI & Engineering Architecture: Structured ${project.techStack.join(" + ")} templates tailored for ${project.tags.join(", ").toLowerCase()} workflows.`,
+    `QA, SEO & Launch: Verified responsive breakpoints, semantic headings, metadata, and production deployment${project.liveUrl ? ` (${project.liveUrl})` : ""}.`,
   ];
 
   return {

@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import Image from "next/image";
 import { ImagePlus } from "lucide-react";
 
 interface ImagePlaceholderProps {
@@ -12,27 +13,34 @@ interface ImagePlaceholderProps {
   badgeText?: string;
   className?: string;
   priority?: boolean;
+  sizes?: string;
 }
 
 export function ImagePlaceholder({
   imageUrl,
   alt,
   label,
-  dimensions = "1600×1000",
+  dimensions = "1280×960",
   aspectClassName = "aspect-[16/10]",
   badgeText,
   className = "",
+  priority = false,
+  sizes = "(max-width: 768px) 94vw, (max-width: 1200px) 48vw, 560px",
 }: ImagePlaceholderProps) {
   if (imageUrl) {
     return (
       <div
         className={`group/img relative w-full overflow-hidden rounded-xl border border-[#EAE2F0] bg-[#FAF7FC] ${aspectClassName} ${className}`}
       >
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
+        <Image
           src={imageUrl}
           alt={alt}
-          className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover/img:scale-[1.03]"
+          fill
+          sizes={sizes}
+          priority={priority}
+          fetchPriority={priority ? "high" : undefined}
+          loading={priority ? "eager" : "lazy"}
+          className="object-cover transition-transform duration-700 ease-out group-hover/img:scale-[1.03]"
         />
         <div
           aria-hidden="true"
